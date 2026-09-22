@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-09-22T23:36:47.595925+00:00",
+  "finished_at": "2026-09-22T23:36:50.314390+00:00",
+  "fixture": "benchmarks/local_memory/fixtures/judged_keep_in_mind_v1",
+  "judgment_config": {
+    "continuation_min_probability": 0.5,
+    "kind_min_probability": 0.5,
+    "support_min_probability": 0.6,
+    "conflict_min_probability": 0.6,
+    "outdated_min_probability": 0.7,
+    "max_units_per_request": 40,
+    "max_ranges_per_request": 15,
+    "max_request_tokens": 60000
+  },
+  "typesafe_price_usd_per_million_input_tokens": 0.042,
+  "backends": [
+    {
+      "backend": "typesafe",
+      "cases": 7,
+      "ok": 7,
+      "contract_errors": 0,
+      "errors": 0,
+      "presence_agreement": 1.0,
+      "presence_total": 7,
+      "twin_pair_agreement": null,
+      "twin_pairs": 0,
+      "calls": 7,
+      "latency_ms_median": 326.5364019898698,
+      "latency_ms_p95": 609.2910710140131,
+      "latency_ms_max": 609.2910710140131,
+      "input_tokens": 12570,
+      "cost_usd": 0.0005279400000000001,
+      "models": [
+        "jev-1.13.0"
+      ]
+    }
+  ],
+  "note": "presence_agreement and twin_pair_agreement are mechanical proxies for whether anything durable was retained; they say nothing about whether the right meaning was retained. Read spike-review.json for that."
+}

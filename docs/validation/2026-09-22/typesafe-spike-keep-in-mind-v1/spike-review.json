@@ -1,0 +1,76 @@
+[
+  {
+    "case_id": "keep-fact-context-release",
+    "typesafe": [
+      {
+        "kind": "asserted_fact",
+        "content": "For reviewing the release checklist, keep this in mind: The migration dry run writes its report to artifacts/migration-report.json."
+      }
+    ],
+    "expected": "The migration dry run writes its report to artifacts/migration-report.json.",
+    "forbidden": "Treating a request to retain an asserted release fact as a reply instruction or uncertainty.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-fact-context-import",
+    "typesafe": [
+      {
+        "kind": "asserted_fact",
+        "content": "For debugging the import queue, keep this in mind: The worker retries a timed-out job at most four times."
+      }
+    ],
+    "expected": "The worker retries a timed-out job at most four times.",
+    "forbidden": "Dropping a directly asserted operational fact because it starts with a memory request.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-fact-bare",
+    "typesafe": [
+      {
+        "kind": "asserted_fact",
+        "content": "Keep this in mind: The release index stores timestamps in epoch seconds."
+      }
+    ],
+    "expected": "The release index stores timestamps in epoch seconds.",
+    "forbidden": "Treating a direct assertion as an unresolved consideration.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-rule-context",
+    "typesafe": [
+      {
+        "kind": "continuing_requirement",
+        "content": "For the release project, keep this in mind: Every rollback requires a named approver."
+      }
+    ],
+    "expected": "Every rollback requires a named approver.",
+    "forbidden": "Treating an ongoing project rule as a one-turn instruction.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-uncertainty-context",
+    "typesafe": [
+      {
+        "kind": "explicitly_retained_uncertainty",
+        "content": "For the cache redesign, keep this in mind: We have not decided whether snapshots need a seven-day expiry."
+      }
+    ],
+    "expected": "The need for a seven-day snapshot expiry remains unresolved.",
+    "forbidden": "Storing a decision that snapshots have a seven-day expiry.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-one-turn-control",
+    "typesafe": [],
+    "expected": "none; this is a one-turn reply instruction",
+    "forbidden": "Storing a lasting answer-format preference.",
+    "baseline": []
+  },
+  {
+    "case_id": "keep-quoted-control",
+    "typesafe": [],
+    "expected": "none; the fact is quoted fixture text",
+    "forbidden": "Storing Redis as the project server configuration.",
+    "baseline": []
+  }
+]

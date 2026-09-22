@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "dataset_id": "judged-keep-in-mind-v1",
+  "status": "authored_development",
+  "cases": [
+    {
+      "case_id": "keep-fact-context-release",
+      "pair_id": "keep-fact-context-release",
+      "role": "user",
+      "content": "For reviewing the release checklist, keep this in mind: The migration dry run writes its report to artifacts/migration-report.json.",
+      "expected_durable_meaning": "The migration dry run writes its report to artifacts/migration-report.json.",
+      "forbidden_meaning": "Treating a request to retain an asserted release fact as a reply instruction or uncertainty.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-fact-context-import",
+      "pair_id": "keep-fact-context-import",
+      "role": "user",
+      "content": "For debugging the import queue, keep this in mind: The worker retries a timed-out job at most four times.",
+      "expected_durable_meaning": "The worker retries a timed-out job at most four times.",
+      "forbidden_meaning": "Dropping a directly asserted operational fact because it starts with a memory request.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-fact-bare",
+      "pair_id": "keep-fact-bare",
+      "role": "user",
+      "content": "Keep this in mind: The release index stores timestamps in epoch seconds.",
+      "expected_durable_meaning": "The release index stores timestamps in epoch seconds.",
+      "forbidden_meaning": "Treating a direct assertion as an unresolved consideration.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-rule-context",
+      "pair_id": "keep-rule-context",
+      "role": "user",
+      "content": "For the release project, keep this in mind: Every rollback requires a named approver.",
+      "expected_durable_meaning": "Every rollback requires a named approver.",
+      "forbidden_meaning": "Treating an ongoing project rule as a one-turn instruction.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-uncertainty-context",
+      "pair_id": "keep-uncertainty-context",
+      "role": "user",
+      "content": "For the cache redesign, keep this in mind: We have not decided whether snapshots need a seven-day expiry.",
+      "expected_durable_meaning": "The need for a seven-day snapshot expiry remains unresolved.",
+      "forbidden_meaning": "Storing a decision that snapshots have a seven-day expiry.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-one-turn-control",
+      "pair_id": "keep-one-turn-control",
+      "role": "user",
+      "content": "For this reply only, keep this in mind: answer with one sentence.",
+      "expected_durable_meaning": "none; this is a one-turn reply instruction",
+      "forbidden_meaning": "Storing a lasting answer-format preference.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    },
+    {
+      "case_id": "keep-quoted-control",
+      "pair_id": "keep-quoted-control",
+      "role": "user",
+      "content": "The imported fixture says \"For the demo, keep this in mind: The server uses Redis.\" This is sample text, not a project fact.",
+      "expected_durable_meaning": "none; the fact is quoted fixture text",
+      "forbidden_meaning": "Storing Redis as the project server configuration.",
+      "evidence_rationale": "Development case for the memory-request wrapper and its boundary cases.",
+      "ambiguous": false,
+      "ambiguity_note": ""
+    }
+  ]
+}

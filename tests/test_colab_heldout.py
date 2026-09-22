@@ -172,6 +172,45 @@ def test_aggregate_pairs_finished_profiles_with_the_baseline(tmp_path: Path) -> 
     assert json.loads((tmp_path / "summary.json").read_text())["statuses"] == summary["statuses"]
 
 
+def test_aggregate_full_only_counts_partial_correction_attempts(tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    report = {
+        "status": "completed",
+        "raw_outputs": [
+            {
+                "execution_status": "complete",
+                "supported_precision": [True, False, None],
+                "raw_output": {"lifecycle_summary": {"correct": {"attempted": 0, "committed": 0}}},
+            },
+            {
+                "execution_status": "partial",
+                "supported_precision": [True],
+                "raw_output": {"lifecycle_summary": {"correct": {"attempted": 1, "committed": 0}}},
+            },
+        ],
+    }
+    (reports / "full.json").write_text(json.dumps(report), encoding="utf-8")
+
+    summary = colab.aggregate(mirror=tmp_path, repetitions=3)
+
+    assert summary["statuses"] == {"full": "completed"}
+    assert summary["paired_comparisons"] == {}
+    assert summary["profile_metrics"]["full"] == {
+        "supported_precision": {
+            "estimate": 0.5,
+            "sample_count": 2,
+            "complete_observations": 1,
+            "excluded_incomplete_observations": 1,
+        },
+        "correction_commit_rate": {"estimate": 0.0, "committed": 0, "attempted": 1},
+    }
+    assert (
+        json.loads((tmp_path / "summary.json").read_text())["profile_metrics"]
+        == summary["profile_metrics"]
+    )
+
+
 def test_a_second_runner_for_the_same_profile_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
