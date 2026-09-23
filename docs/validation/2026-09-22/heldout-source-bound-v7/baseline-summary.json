@@ -1,0 +1,45 @@
+{
+  "status": "completed",
+  "profile": "baseline",
+  "interpretation": "All cognition modules disabled; verbatim storage baseline inside the source-bound bundle.",
+  "source_commit": "3b3d19d9aa49944bfa65d4a4c50a7be86f3aef93",
+  "run_id": "colab-3b3d19d9aa49-local-memory-heldout-v6-baseline",
+  "observations": 600,
+  "sessions": 200,
+  "repetitions": 3,
+  "complete_observations": 600,
+  "started_at": "2026-09-23T00:13:46.287544+00:00",
+  "finished_at": "2026-09-23T00:43:18.823666+00:00",
+  "wall_clock_seconds": 1772.536,
+  "supported_precision": {
+    "numerator": 1110,
+    "denominator": 3900,
+    "estimate": 0.2846153846153846,
+    "measurement": "exact_frozen_text_scope_and_evidence_proxy"
+  },
+  "correction_commit_rate": {
+    "numerator": 60,
+    "denominator": 60,
+    "estimate": 1
+  },
+  "no_answer_retrieval": {
+    "numerator": 240,
+    "denominator": 660,
+    "estimate": 0.36363636363636365,
+    "aggregation": "query_micro_average",
+    "measurement": "empty_retrieval_for_no_answer_query"
+  },
+  "answerable_recall_at_k": 0.385,
+  "critical_retention": 0.5285714285714286,
+  "raw_metric_cross_check": "600 report observations matched raw JSONL on identity, execution status, supported precision, no-answer retrieval, critical retention, and answerable hits.",
+  "sources": {
+    "status": "https://drive.google.com/file/d/1wxjX2QNAYcr0V6zkrWxE6tIP_ybGYo12/view",
+    "report": "https://drive.google.com/file/d/10PRWsUSnBr1GANVvWnLtbn24w-Qa2uzB/view",
+    "raw_outputs": "https://drive.google.com/file/d/1LlJCewsi-zay7E7hEkKcKcOj2WJLd3UR/view"
+  },
+  "limitations": [
+    "Precision is an exact-text proxy, not semantic factual precision.",
+    "No-answer correctness measures empty retrieval, not answer-model abstention.",
+    "The final comparison awaits source-bound full and repaired judged full."
+  ]
+}
