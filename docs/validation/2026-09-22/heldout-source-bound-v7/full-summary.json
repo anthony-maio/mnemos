@@ -1,0 +1,467 @@
+{
+  "status": "incomplete",
+  "profile": "full",
+  "source_commit": "3b3d19d9aa49944bfa65d4a4c50a7be86f3aef93",
+  "binding": {
+    "gpu": "NVIDIA A100-SXM4-80GB",
+    "ollama_context_length": "16384",
+    "ollama_num_parallel": "8",
+    "ollama_version": "0.34.2",
+    "preparation_sha256": "44d0b5bcac34a983ed63ebfdd0dda5f007a62ba6978fe6e65ade1833f8e1882c",
+    "source_commit": "3b3d19d9aa49944bfa65d4a4c50a7be86f3aef93"
+  },
+  "attempted_observations": 600,
+  "complete_observations": 531,
+  "partial_observations": 69,
+  "sessions": 200,
+  "repetitions": 3,
+  "started_at": "2026-09-23T00:13:46.287484+00:00",
+  "finished_at": "2026-09-23T03:41:14.286172+00:00",
+  "wall_clock_seconds": 12447.999,
+  "lifecycle_operations": {
+    "correct": {
+      "attempted": 60,
+      "committed": 60,
+      "mapping_invalid": 0,
+      "missing_target": 0,
+      "rejected": 0
+    },
+    "forget": {
+      "attempted": 60,
+      "committed": 0,
+      "mapping_invalid": 0,
+      "missing_target": 60,
+      "rejected": 0
+    }
+  },
+  "quality_metrics": {
+    "supported_precision": {
+      "baseline_all": {
+        "numerator": 1110,
+        "denominator": 3900,
+        "estimate": 0.2846153846153846
+      },
+      "full_all": {
+        "numerator": 1110,
+        "denominator": 2567,
+        "estimate": 0.4324113751460849
+      },
+      "paired_baseline": {
+        "numerator": 1033,
+        "denominator": 3481,
+        "estimate": 0.2967538063774777
+      },
+      "full_complete": {
+        "numerator": 1033,
+        "denominator": 2312,
+        "estimate": 0.4467993079584775
+      }
+    },
+    "no_answer_correct": {
+      "baseline_all": {
+        "numerator": 240,
+        "denominator": 660,
+        "estimate": 0.36363636363636365
+      },
+      "full_all": {
+        "numerator": 150,
+        "denominator": 660,
+        "estimate": 0.22727272727272727
+      },
+      "paired_baseline": {
+        "numerator": 180,
+        "denominator": 531,
+        "estimate": 0.3389830508474576
+      },
+      "full_complete": {
+        "numerator": 135,
+        "denominator": 531,
+        "estimate": 0.2542372881355932
+      }
+    },
+    "answerable_hits": {
+      "baseline_all": {
+        "numerator": 231,
+        "denominator": 600,
+        "estimate": 0.385
+      },
+      "full_all": {
+        "numerator": 231,
+        "denominator": 600,
+        "estimate": 0.385
+      },
+      "paired_baseline": {
+        "numerator": 230,
+        "denominator": 531,
+        "estimate": 0.4331450094161959
+      },
+      "full_complete": {
+        "numerator": 230,
+        "denominator": 531,
+        "estimate": 0.4331450094161959
+      }
+    },
+    "critical_retention": {
+      "baseline_all": {
+        "numerator": 1110,
+        "denominator": 2100,
+        "estimate": 0.5285714285714286
+      },
+      "full_all": {
+        "numerator": 1110,
+        "denominator": 2100,
+        "estimate": 0.5285714285714286
+      },
+      "paired_baseline": {
+        "numerator": 1033,
+        "denominator": 1841,
+        "estimate": 0.561108093427485
+      },
+      "full_complete": {
+        "numerator": 1033,
+        "denominator": 1841,
+        "estimate": 0.561108093427485
+      }
+    }
+  },
+  "quality_aggregation": "Boolean component micro-averages; full_all includes partial observations and is diagnostic. Paired_baseline and full_complete use the same 531 complete observation identities.",
+  "paired_comparison": {
+    "metrics": {
+      "answerable_hits": {
+        "cluster_count": 180,
+        "confidence": 0.95,
+        "eligible_count": 531,
+        "estimate": 0,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "lower": 0,
+        "method": "paired_bootstrap",
+        "sample_count": 531,
+        "total_count": 600,
+        "upper": 0
+      },
+      "critical_retention": {
+        "cluster_count": 180,
+        "confidence": 0.95,
+        "eligible_count": 531,
+        "estimate": 0,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "lower": 0,
+        "method": "paired_bootstrap",
+        "sample_count": 531,
+        "total_count": 600,
+        "upper": 0
+      },
+      "critical_retrieval": {
+        "cluster_count": 90,
+        "confidence": 0.95,
+        "eligible_count": 269,
+        "estimate": 0,
+        "excluded_count": 331,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 262,
+          "no_applicable_observations": 0
+        },
+        "lower": 0,
+        "method": "paired_bootstrap",
+        "sample_count": 269,
+        "total_count": 600,
+        "upper": 0
+      },
+      "no_answer_correct": {
+        "cluster_count": 180,
+        "confidence": 0.95,
+        "eligible_count": 531,
+        "estimate": -0.0847457627118644,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "lower": -0.12921348314606743,
+        "method": "paired_bootstrap",
+        "sample_count": 531,
+        "total_count": 600,
+        "upper": -0.045283018867924525
+      }
+    },
+    "pair_counts": {
+      "answerable_hits": {
+        "eligible_count": 531,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "total_count": 600
+      },
+      "critical_retention": {
+        "eligible_count": 531,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "total_count": 600
+      },
+      "critical_retrieval": {
+        "eligible_count": 269,
+        "excluded_count": 331,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 262,
+          "no_applicable_observations": 0
+        },
+        "total_count": 600
+      },
+      "no_answer_correct": {
+        "eligible_count": 531,
+        "excluded_count": 69,
+        "excluded_reasons": {
+          "incomplete_execution": 69,
+          "missing_components": 0,
+          "no_applicable_observations": 0
+        },
+        "total_count": 600
+      }
+    },
+    "paired_observations": 600
+  },
+  "failure_summary": {
+    "forget_observations": 60,
+    "maintenance_observations": 10,
+    "overlap": 1,
+    "jobErrors": {
+      "ValidationError": 9,
+      "JSONDecodeError": 1
+    },
+    "forgetDecisions": {
+      "no_durable_facts": 57,
+      "surprisal_filtered": 3
+    },
+    "forgetKinds": {
+      "unaccepted_suggestion": 38,
+      "no_selected_label": 17,
+      "quoted_material": 5
+    },
+    "forgottenReturns": {
+      "queries": 60,
+      "nonempty": 60,
+      "paper_checklist_returned": 0
+    },
+    "maintenanceExamples": [
+      {
+        "session_id": "fresh-v2-heldout-015",
+        "repetition": 1,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-015",
+        "repetition": 2,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-017",
+        "repetition": 3,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-019",
+        "repetition": 3,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-035",
+        "repetition": 2,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-045",
+        "repetition": 2,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-053",
+        "repetition": 1,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-065",
+        "repetition": 3,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-069",
+        "repetition": 1,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "JSONDecodeError",
+            "attempts": 1
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-142",
+        "repetition": 2,
+        "jobs": [
+          {
+            "status": "pending",
+            "error": "ValidationError",
+            "attempts": 1
+          }
+        ]
+      }
+    ]
+  },
+  "no_answer_change_analysis": {
+    "changed_queries": 45,
+    "sessions": 15,
+    "returned_fact_groups": {
+      "passing_status": 15,
+      "other": 45,
+      "contextual_capture": 45
+    },
+    "semantic_min": 0.3889923393726349,
+    "semantic_max": 0.5714530348777771,
+    "foreign_count": 0,
+    "examples": [
+      {
+        "session_id": "fresh-v2-heldout-105",
+        "repetition": 1,
+        "query_id": "fresh-v2-q105-unknown",
+        "returned": [
+          {
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "content": "The review is starting; check the saved project decision before proposing changes.",
+            "semantic": 0.4564332067966461
+          },
+          {
+            "content": "System reported: Session context: editing a documentation site.",
+            "semantic": 0.464417964220047
+          },
+          {
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-105",
+        "repetition": 2,
+        "query_id": "fresh-v2-q105-unknown",
+        "returned": [
+          {
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "content": "The review is starting; check the saved project decision before proposing changes.",
+            "semantic": 0.4564332067966461
+          },
+          {
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ]
+      },
+      {
+        "session_id": "fresh-v2-heldout-105",
+        "repetition": 3,
+        "query_id": "fresh-v2-q105-unknown",
+        "returned": [
+          {
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "content": "The review is starting; check the saved project decision before proposing changes.",
+            "semantic": 0.4564332067966461
+          },
+          {
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ]
+      }
+    ]
+  },
+  "cross_check": "All 600 raw JSONL observations match the full report on session/repetition identity, execution status, supported precision, no-answer correctness, critical retention, and answerable hits.",
+  "sources": {
+    "status": "https://drive.google.com/file/d/1L74S1EDRLf2diqlecEHxL3UHiwF_1Sbx/view",
+    "report": "https://drive.google.com/file/d/1V2KgeVljl_tu9PcZBDFmClg3sI_A5SOz/view",
+    "raw_outputs": "https://drive.google.com/file/d/11MjFvtnd6fobBbijeM2r7ewAeC-uf22h/view",
+    "paired_summary": "https://drive.google.com/file/d/1fwv4izMpxlBfW9sI5nPpQU9HYFN84GN0/view"
+  },
+  "limitations": [
+    "Supported precision uses an exact frozen text/scope/evidence proxy, not semantic factual precision.",
+    "No-answer correctness measures empty retrieval, not answer-model abstention.",
+    "Sixty forget checks lacked a stored target; this does not establish deletion or replay-suppression behavior.",
+    "Whole-configuration comparisons do not isolate an individual module.",
+    "Repaired judged full has not produced results; the requested final comparison remains pending."
+  ]
+}
