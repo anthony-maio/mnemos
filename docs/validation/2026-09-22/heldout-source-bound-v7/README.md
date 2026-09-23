@@ -84,7 +84,8 @@ The source-bound notebook predates the printed precision/correction summary
 change, so those metrics were reconstructed from the raw records. No evaluation
 source, model option, or frozen corpus was changed for this analysis.
 
-The repaired judged full bundle has not produced results as of this check.
-Comparison against that run remains pending. Source-bound and judged configurations
-also differ in provider and surprisal mode; their eventual comparison describes
-whole configurations rather than an isolated model or extraction effect.
+The repaired judged full run finished on September 23. Its
+[final matched comparison](../../2026-09-23/repaired-judged-comparison/README.md)
+includes all-attempt reliability and matched quality denominators. Source-bound
+and judged configurations differ in provider and surprisal mode; the comparison
+describes whole configurations rather than an isolated model or extraction effect.

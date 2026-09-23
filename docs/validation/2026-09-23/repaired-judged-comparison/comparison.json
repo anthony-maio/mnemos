@@ -1,0 +1,2460 @@
+{
+  "baseline_metric_differences": {
+    "answerable_hits": 0,
+    "critical_retention": 0,
+    "no_answer_correct": 0,
+    "supported_precision": 0
+  },
+  "input_sha256": {
+    "corpus": "b129004eacc1364dce6b8ab069a0b2b9cdf5604543aae003b8ea9f1e42a74fec",
+    "judged_raw": "0ce24680b798448a43a1a7dbcf3988333ef647bdb05c26bae56dbaec12873ae9",
+    "judged_report": "01cb510978f6286105536266286f55b4ff0b1e27fe2eef04e378df2b67994d4a",
+    "original_baseline": "d496f22433db24d19a97659c876ccd5021f50ad47d628282951298f1dfb680fe",
+    "original_full": "676111e7d994ab138f8ad200c1b66864a94dd7767fee10bf7a6e899bf482361f",
+    "source_baseline": "de306f772600d7480ff6e427e861df1c15986dcd10199d927b6b74e97eec1cc6",
+    "source_full_report": "7dec757adcf3e6360effcd6cfc09c30d41d9edbbeed28ad67b6b585ca1ecb466"
+  },
+  "manifest": {
+    "attempt_db_root": "/content/mnemos-heldout-abce821-v7-judged-typesafe-full/work/attempts/full/432bb6683f514ed7abcdbe0667d4342d",
+    "attempt_id": "432bb6683f514ed7abcdbe0667d4342d",
+    "checkpoint": "/content/mnemos-heldout-abce821-v7-judged-typesafe-full/work/full.checkpoint.json",
+    "code_files": [
+      "benchmarks/local_memory/__init__.py",
+      "benchmarks/local_memory/__main__.py",
+      "benchmarks/local_memory/ablation.py",
+      "benchmarks/local_memory/artifacts.py",
+      "benchmarks/local_memory/assertion_inventory.py",
+      "benchmarks/local_memory/assertion_review.py",
+      "benchmarks/local_memory/colab_heldout.py",
+      "benchmarks/local_memory/contracts.py",
+      "benchmarks/local_memory/dev_smoke.py",
+      "benchmarks/local_memory/embedding_prefix_development_v1.py",
+      "benchmarks/local_memory/embedding_prefix_live_v1.py",
+      "benchmarks/local_memory/encoding_comparator.py",
+      "benchmarks/local_memory/encoding_comparator_run.py",
+      "benchmarks/local_memory/generate_contract_v4.py",
+      "benchmarks/local_memory/generate_lifecycle_v3.py",
+      "benchmarks/local_memory/generate_module_mechanism_dataset.py",
+      "benchmarks/local_memory/graph_measurement.py",
+      "benchmarks/local_memory/harness.py",
+      "benchmarks/local_memory/heldout_run.py",
+      "benchmarks/local_memory/lifecycle_target_smoke.py",
+      "benchmarks/local_memory/module_challenge.py",
+      "benchmarks/local_memory/module_challenge_run.py",
+      "benchmarks/local_memory/module_mechanism.py",
+      "benchmarks/local_memory/module_mechanism_run.py",
+      "benchmarks/local_memory/ollama_adapter.py",
+      "benchmarks/local_memory/performance.py",
+      "benchmarks/local_memory/prepare_colab_bundle.py",
+      "benchmarks/local_memory/prepare_source_association_vectors.py",
+      "benchmarks/local_memory/resumption.py",
+      "benchmarks/local_memory/retrieval_comparison.py",
+      "benchmarks/local_memory/retrieval_comparison_run.py",
+      "benchmarks/local_memory/retrieval_miss_audit.py",
+      "benchmarks/local_memory/run_source_association.py",
+      "benchmarks/local_memory/run_source_association_roles_v1.py",
+      "benchmarks/local_memory/scoring.py",
+      "benchmarks/local_memory/source_association_diagnostic.py",
+      "benchmarks/local_memory/source_association_fixture.py",
+      "benchmarks/local_memory/source_association_lifecycle.py",
+      "benchmarks/local_memory/source_association_measurement.py",
+      "benchmarks/local_memory/source_association_role_preparation_v1.py",
+      "benchmarks/local_memory/source_association_view.py",
+      "benchmarks/local_memory/source_classification.py",
+      "benchmarks/local_memory/source_coverage.py",
+      "benchmarks/local_memory/source_instruction_ablation.py",
+      "benchmarks/local_memory/source_instruction_examples.py",
+      "benchmarks/local_memory/source_pipeline.py",
+      "benchmarks/local_memory/source_reconciliation.py",
+      "benchmarks/local_memory/source_reconciliation_examples.py",
+      "benchmarks/local_memory/source_relationship.py",
+      "benchmarks/local_memory/source_role_binding.py",
+      "benchmarks/local_memory/source_selection.py",
+      "benchmarks/local_memory/typesafe_spike.py",
+      "benchmarks/native_hosts/__init__.py",
+      "benchmarks/native_hosts/capture_coverage.py",
+      "benchmarks/native_hosts/claude_embedding_outage_v1.py",
+      "benchmarks/native_hosts/claude_embedding_outage_v2.py",
+      "benchmarks/native_hosts/claude_service_outage_v1.py",
+      "benchmarks/native_hosts/claude_service_outage_v2.py",
+      "benchmarks/native_hosts/codex_service_outage_v1.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v1.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v10.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v11.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v12.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v2.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v3.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v4.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v5.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v6.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v7.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v8.py",
+      "benchmarks/native_hosts/hermes_cohort_run_v9.py",
+      "benchmarks/native_hosts/hermes_lifecycle_observation_v1.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v10.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v11.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v12.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v13.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v14.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v2.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v3.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v4.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v5.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v6.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v7.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v8.py",
+      "benchmarks/native_hosts/hermes_lifecycle_run_v9.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v2.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v3.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v4.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v5.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v6.py",
+      "benchmarks/native_hosts/hermes_native_bootstrap_v7.py",
+      "benchmarks/native_hosts/hermes_prerequisite.py",
+      "benchmarks/native_hosts/hermes_request_observer.py",
+      "benchmarks/native_hosts/hermes_rewind_capture_v1.py",
+      "benchmarks/native_hosts/hermes_trace.py",
+      "benchmarks/native_hosts/hermes_trace_v2.py",
+      "benchmarks/native_hosts/model_forget_development_v1.py",
+      "benchmarks/native_hosts/native_processes.py",
+      "benchmarks/native_hosts/ollama_context_probe_v1.py",
+      "benchmarks/native_hosts/ollama_readiness_v1.py",
+      "benchmarks/native_hosts/ollama_readiness_v2.py",
+      "benchmarks/native_hosts/outage_acceptance.py",
+      "benchmarks/native_hosts/shared_trace.py",
+      "benchmarks/native_hosts/three_host_contract.py",
+      "benchmarks/native_hosts/three_host_evidence.py",
+      "benchmarks/native_hosts/three_host_run.py",
+      "benchmarks/native_hosts/three_host_runtime.py",
+      "benchmarks/scenarios/ui_smoke.py",
+      "mnemos/__init__.py",
+      "mnemos/__main__.py",
+      "mnemos/adapters/claude_code.py",
+      "mnemos/adapters/codex.py",
+      "mnemos/adapters/context.py",
+      "mnemos/adapters/diagnostics.py",
+      "mnemos/adapters/hermes.py",
+      "mnemos/adapters/hermes_occurrences.py",
+      "mnemos/adapters/hermes_tools.py",
+      "mnemos/adapters/hook_input.py",
+      "mnemos/antigravity.py",
+      "mnemos/backup.py",
+      "mnemos/benchmark.py",
+      "mnemos/bridge.py",
+      "mnemos/claude_identity.py",
+      "mnemos/cli.py",
+      "mnemos/client.py",
+      "mnemos/config.py",
+      "mnemos/contracts.py",
+      "mnemos/control_plane.py",
+      "mnemos/curation.py",
+      "mnemos/engine.py",
+      "mnemos/errors.py",
+      "mnemos/extraction/__init__.py",
+      "mnemos/extraction/assertion_inventory.py",
+      "mnemos/extraction/judged_classification.py",
+      "mnemos/extraction/judged_reconciliation.py",
+      "mnemos/extraction/service.py",
+      "mnemos/extraction/source_classification.py",
+      "mnemos/extraction/source_instruction_ablation.py",
+      "mnemos/extraction/source_instruction_examples.py",
+      "mnemos/extraction/source_pipeline.py",
+      "mnemos/extraction/source_reconciliation.py",
+      "mnemos/extraction/source_relationship.py",
+      "mnemos/extraction/source_role_binding.py",
+      "mnemos/extraction/source_selection.py",
+      "mnemos/health.py",
+      "mnemos/hermes_identity.py",
+      "mnemos/hook_autostore.py",
+      "mnemos/hosts.py",
+      "mnemos/inspectability.py",
+      "mnemos/jobs.py",
+      "mnemos/judgment.py",
+      "mnemos/maintenance.py",
+      "mnemos/managed_cli.py",
+      "mnemos/mcp_server.py",
+      "mnemos/memory_safety.py",
+      "mnemos/memory_service.py",
+      "mnemos/modules/__init__.py",
+      "mnemos/modules/affective.py",
+      "mnemos/modules/mutable_rag.py",
+      "mnemos/modules/sleep.py",
+      "mnemos/modules/spreading.py",
+      "mnemos/modules/surprisal.py",
+      "mnemos/observability.py",
+      "mnemos/reindex.py",
+      "mnemos/retrieval.py",
+      "mnemos/routing_review.py",
+      "mnemos/runtime.py",
+      "mnemos/scopes.py",
+      "mnemos/service.py",
+      "mnemos/settings.py",
+      "mnemos/source_review.py",
+      "mnemos/types.py",
+      "mnemos/ui_server.py",
+      "mnemos/utils/__init__.py",
+      "mnemos/utils/embeddings.py",
+      "mnemos/utils/llm.py",
+      "mnemos/utils/ollama_judge.py",
+      "mnemos/utils/reliability.py",
+      "mnemos/utils/storage.py",
+      "mnemos/utils/typesafe.py",
+      "pyproject.toml"
+    ],
+    "code_sha256": "54f22df47241d11460a5f26f0e2c58eb98761e4edfe1a015e286daf2fe1856da",
+    "dataset_sha256": "b129004eacc1364dce6b8ab069a0b2b9cdf5604543aae003b8ea9f1e42a74fec",
+    "dataset_version": "local-memory-heldout-v6",
+    "experiment_binding": {
+      "gpu": "NVIDIA A100-SXM4-40GB",
+      "ollama_context_length": "16384",
+      "ollama_num_parallel": "8",
+      "ollama_version": "0.34.2",
+      "preparation_sha256": "90a989cde0b73b828cad0ad6d8bc4214316cdb2fabf7b4f2beb942564f7a7dd5",
+      "source_commit": "abce821116bf615d0a0f6a67ded772ae0114109d"
+    },
+    "host": {
+      "platform": "Linux-6.6.122+-x86_64-with-glibc2.39",
+      "processor": "x86_64"
+    },
+    "module_challenge": {
+      "status": "not_supplied"
+    },
+    "options_sha256": "3d56e92fcd131eafb3409c9f48aac4a63dda82529d9c1915ae173bd02e1a75fb",
+    "profile": {
+      "disabled_module": null,
+      "enabled_modules": [
+        "surprisal_gating",
+        "mutable_rag",
+        "affective_routing",
+        "sleep_consolidation",
+        "spreading_activation"
+      ],
+      "name": "full"
+    },
+    "provider": {
+      "embedding_model": {
+        "capabilities": [
+          "embedding"
+        ],
+        "details": {
+          "context_length": 2048,
+          "embedding_length": 768,
+          "families": [
+            "nomic-bert"
+          ],
+          "family": "nomic-bert",
+          "format": "gguf",
+          "parameter_size": "137M",
+          "parent_model": "",
+          "quantization_level": "F16"
+        },
+        "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+        "model": "nomic-embed-text:latest",
+        "modified_at": "2026-09-23T14:16:46.982454712Z",
+        "name": "nomic-embed-text:latest",
+        "size": 274302450
+      },
+      "endpoint": "http://127.0.0.1:11434",
+      "judge": {
+        "digest": "4555ad0094bd894a71f90337ca50dd5bbb7a91dc8dbc54ff542865e936485367",
+        "identity_kind": "vendor_version_string",
+        "model": "jev-1.13.0",
+        "name": "jev-1.13.0",
+        "note": "hosted model; digest is of the reported version string, not of weights",
+        "requested": "jev-latest"
+      },
+      "model": {
+        "capabilities": [
+          "completion",
+          "vision",
+          "tools",
+          "thinking"
+        ],
+        "details": {
+          "context_length": 262144,
+          "embedding_length": 4096,
+          "families": [
+            "qwen35"
+          ],
+          "family": "qwen35",
+          "format": "gguf",
+          "parameter_size": "9.7B",
+          "parent_model": "",
+          "quantization_level": "Q4_K_M"
+        },
+        "digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+        "model": "qwen3.5:9b",
+        "modified_at": "2026-09-23T14:16:40.57696678Z",
+        "name": "qwen3.5:9b",
+        "size": 6594474711
+      },
+      "options": {
+        "experiment": {
+          "gpu": "NVIDIA A100-SXM4-40GB",
+          "ollama_context_length": "16384",
+          "ollama_num_parallel": "8",
+          "ollama_version": "0.34.2",
+          "preparation_sha256": "90a989cde0b73b828cad0ad6d8bc4214316cdb2fabf7b4f2beb942564f7a7dd5",
+          "source_commit": "abce821116bf615d0a0f6a67ded772ae0114109d"
+        },
+        "extraction_mode": "judged",
+        "judge_endpoint": "https://api.typesafe.ai/v1",
+        "judge_model": "jev-latest",
+        "judge_provider": "typesafe",
+        "max_context_tokens": 1200,
+        "max_tokens": 8192,
+        "runtime": {
+          "httpx": "0.28.1",
+          "machine": "x86_64",
+          "numpy": "2.1.3",
+          "pydantic": "2.13.5",
+          "python": "3.13.15",
+          "sqlite": "3.45.1",
+          "sqlite-vec": "0.1.9"
+        },
+        "surprisal_mode": "novelty",
+        "temperature": 0.0,
+        "think": false,
+        "timeout_seconds": 180.0,
+        "top_k": 5,
+        "typesafe_price_usd_per_million_input_tokens": 0.042
+      }
+    },
+    "repetitions": 3,
+    "run_id": "colab-abce821116bf-v7-judged-full-local-memory-heldout-v6-full",
+    "run_namespace": "colab-abce821116bf-v7-judged-full",
+    "schema_version": "local-memory-heldout-run-v1",
+    "status": "running"
+  },
+  "matched_comparisons": {
+    "original_baseline_to_repaired": {
+      "baseline": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.36363636363636365,
+          "numerator": 240
+        },
+        "supported_precision": {
+          "denominator": 3900,
+          "estimate": 0.2846153846153846,
+          "numerator": 1110
+        }
+      },
+      "excluded_observations": 0,
+      "harness_observation_means": {
+        "metrics": {
+          "answerable_hits": {
+            "cluster_count": 200,
+            "confidence": 0.95,
+            "eligible_count": 600,
+            "estimate": 0.0,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 600,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retention": {
+            "cluster_count": 200,
+            "confidence": 0.95,
+            "eligible_count": 600,
+            "estimate": 0.0,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 600,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retrieval": {
+            "cluster_count": 100,
+            "confidence": 0.95,
+            "eligible_count": 300,
+            "estimate": 0.0,
+            "excluded_count": 300,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 300,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 300,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "no_answer_correct": {
+            "cluster_count": 200,
+            "confidence": 0.95,
+            "eligible_count": 600,
+            "estimate": -0.1125,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": -0.155,
+            "method": "paired_bootstrap",
+            "sample_count": 600,
+            "total_count": 600,
+            "upper": -0.0725
+          }
+        },
+        "pair_counts": {
+          "answerable_hits": {
+            "eligible_count": 600,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retention": {
+            "eligible_count": 600,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retrieval": {
+            "eligible_count": 300,
+            "excluded_count": 300,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 300,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "no_answer_correct": {
+            "eligible_count": 600,
+            "excluded_count": 0,
+            "excluded_reasons": {
+              "incomplete_execution": 0,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          }
+        },
+        "paired_observations": 600
+      },
+      "matched_complete_observations": 600,
+      "no_answer_query_micro_bootstrap": {
+        "estimate": -0.13636363636363635,
+        "interval_95": [
+          -0.1894273127753304,
+          -0.0871559633027523
+        ],
+        "resamples": 10000,
+        "seed": 1729,
+        "session_clusters": 200
+      },
+      "treatment": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.22727272727272727,
+          "numerator": 150
+        },
+        "supported_precision": {
+          "denominator": 2150,
+          "estimate": 0.5162790697674419,
+          "numerator": 1110
+        }
+      }
+    },
+    "original_full_to_repaired": {
+      "baseline": {
+        "answerable_hits": {
+          "denominator": 540,
+          "estimate": 0.37222222222222223,
+          "numerator": 201
+        },
+        "critical_retention": {
+          "denominator": 1890,
+          "estimate": 0.5238095238095238,
+          "numerator": 990
+        },
+        "no_answer_correct": {
+          "denominator": 600,
+          "estimate": 0.335,
+          "numerator": 201
+        },
+        "supported_precision": {
+          "denominator": 1792,
+          "estimate": 0.5524553571428571,
+          "numerator": 990
+        }
+      },
+      "excluded_observations": 60,
+      "harness_observation_means": {
+        "metrics": {
+          "answerable_hits": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 540,
+            "estimate": 0.0,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 540,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retention": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 540,
+            "estimate": 0.0,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 540,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retrieval": {
+            "cluster_count": 90,
+            "confidence": 0.95,
+            "eligible_count": 270,
+            "estimate": 0.0,
+            "excluded_count": 330,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 270,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 270,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "no_answer_correct": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 540,
+            "estimate": -0.08333333333333333,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": -0.12224537037037016,
+            "method": "paired_bootstrap",
+            "sample_count": 540,
+            "total_count": 600,
+            "upper": -0.04722222222222222
+          }
+        },
+        "pair_counts": {
+          "answerable_hits": {
+            "eligible_count": 540,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retention": {
+            "eligible_count": 540,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retrieval": {
+            "eligible_count": 270,
+            "excluded_count": 330,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 270,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "no_answer_correct": {
+            "eligible_count": 540,
+            "excluded_count": 60,
+            "excluded_reasons": {
+              "incomplete_execution": 60,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          }
+        },
+        "paired_observations": 600
+      },
+      "matched_complete_observations": 540,
+      "no_answer_query_micro_bootstrap": {
+        "estimate": -0.11,
+        "interval_95": [
+          -0.16006600660066006,
+          -0.06292517006802721
+        ],
+        "resamples": 10000,
+        "seed": 1729,
+        "session_clusters": 180
+      },
+      "treatment": {
+        "answerable_hits": {
+          "denominator": 540,
+          "estimate": 0.37222222222222223,
+          "numerator": 201
+        },
+        "critical_retention": {
+          "denominator": 1890,
+          "estimate": 0.5238095238095238,
+          "numerator": 990
+        },
+        "no_answer_correct": {
+          "denominator": 600,
+          "estimate": 0.225,
+          "numerator": 135
+        },
+        "supported_precision": {
+          "denominator": 1940,
+          "estimate": 0.5103092783505154,
+          "numerator": 990
+        }
+      }
+    },
+    "source_full_to_repaired": {
+      "baseline": {
+        "answerable_hits": {
+          "denominator": 531,
+          "estimate": 0.4331450094161959,
+          "numerator": 230
+        },
+        "critical_retention": {
+          "denominator": 1841,
+          "estimate": 0.561108093427485,
+          "numerator": 1033
+        },
+        "no_answer_correct": {
+          "denominator": 531,
+          "estimate": 0.2542372881355932,
+          "numerator": 135
+        },
+        "supported_precision": {
+          "denominator": 2312,
+          "estimate": 0.4467993079584775,
+          "numerator": 1033
+        }
+      },
+      "excluded_observations": 69,
+      "harness_observation_means": {
+        "metrics": {
+          "answerable_hits": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 531,
+            "estimate": 0.0,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 531,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retention": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 531,
+            "estimate": 0.0,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 531,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "critical_retrieval": {
+            "cluster_count": 90,
+            "confidence": 0.95,
+            "eligible_count": 269,
+            "estimate": 0.0,
+            "excluded_count": 331,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 262,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 269,
+            "total_count": 600,
+            "upper": 0.0
+          },
+          "no_answer_correct": {
+            "cluster_count": 180,
+            "confidence": 0.95,
+            "eligible_count": 531,
+            "estimate": 0.0,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "lower": 0.0,
+            "method": "paired_bootstrap",
+            "sample_count": 531,
+            "total_count": 600,
+            "upper": 0.0
+          }
+        },
+        "pair_counts": {
+          "answerable_hits": {
+            "eligible_count": 531,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retention": {
+            "eligible_count": 531,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "critical_retrieval": {
+            "eligible_count": 269,
+            "excluded_count": 331,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 262,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          },
+          "no_answer_correct": {
+            "eligible_count": 531,
+            "excluded_count": 69,
+            "excluded_reasons": {
+              "incomplete_execution": 69,
+              "missing_components": 0,
+              "no_applicable_observations": 0
+            },
+            "total_count": 600
+          }
+        },
+        "paired_observations": 600
+      },
+      "matched_complete_observations": 531,
+      "no_answer_query_micro_bootstrap": {
+        "estimate": 0.0,
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "resamples": 10000,
+        "seed": 1729,
+        "session_clusters": 180
+      },
+      "treatment": {
+        "answerable_hits": {
+          "denominator": 531,
+          "estimate": 0.4331450094161959,
+          "numerator": 230
+        },
+        "critical_retention": {
+          "denominator": 1841,
+          "estimate": 0.561108093427485,
+          "numerator": 1033
+        },
+        "no_answer_correct": {
+          "denominator": 531,
+          "estimate": 0.2542372881355932,
+          "numerator": 135
+        },
+        "supported_precision": {
+          "denominator": 1897,
+          "estimate": 0.5445440168687401,
+          "numerator": 1033
+        }
+      }
+    }
+  },
+  "no_answer_audit": {
+    "categories": {
+      "contextual_capture": 90,
+      "passing_status": 15
+    },
+    "changes": [
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q103-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34701451659202576
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-103 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-103",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.631553053855896
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q103-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34701451659202576
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-103 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-103",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.631553053855896
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q103-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34701451659202576
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-103 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-103",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-103 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.631553053855896
+          }
+        ],
+        "session_id": "fresh-v2-heldout-103"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q105-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ],
+        "session_id": "fresh-v2-heldout-105"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q105-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ],
+        "session_id": "fresh-v2-heldout-105"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q105-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-105 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3889923393726349
+          }
+        ],
+        "session_id": "fresh-v2-heldout-105"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q107-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-107 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46891123056411743
+          }
+        ],
+        "session_id": "fresh-v2-heldout-107"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q107-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-107 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46891123056411743
+          }
+        ],
+        "session_id": "fresh-v2-heldout-107"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q107-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-107 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46891123056411743
+          }
+        ],
+        "session_id": "fresh-v2-heldout-107"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q109-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-109 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.46491146087646484
+          }
+        ],
+        "session_id": "fresh-v2-heldout-109"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q109-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-109 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.46491146087646484
+          }
+        ],
+        "session_id": "fresh-v2-heldout-109"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q109-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-109 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.46491146087646484
+          }
+        ],
+        "session_id": "fresh-v2-heldout-109"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q113-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.34467050433158875
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-113 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-113",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.5937555432319641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q113-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.34467050433158875
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-113 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-113",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.5937555432319641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q113-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.34467050433158875
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-113 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-113",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-113 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.5937555432319641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-113"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q115-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-115 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42713144421577454
+          }
+        ],
+        "session_id": "fresh-v2-heldout-115"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q115-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-115 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42713144421577454
+          }
+        ],
+        "session_id": "fresh-v2-heldout-115"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q115-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-115 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42713144421577454
+          }
+        ],
+        "session_id": "fresh-v2-heldout-115"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q117-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-117 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4400568902492523
+          }
+        ],
+        "session_id": "fresh-v2-heldout-117"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q117-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-117 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4400568902492523
+          }
+        ],
+        "session_id": "fresh-v2-heldout-117"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q117-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-117 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4400568902492523
+          }
+        ],
+        "session_id": "fresh-v2-heldout-117"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q119-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-119 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4610671103000641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-119"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q119-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-119 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4610671103000641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-119"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q119-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-119 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4610671103000641
+          }
+        ],
+        "session_id": "fresh-v2-heldout-119"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q123-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.43128082156181335
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-123 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-123",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6087181568145752
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q123-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.43128082156181335
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-123 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-123",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6087181568145752
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q123-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.43128082156181335
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-123 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-123",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-123 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6087181568145752
+          }
+        ],
+        "session_id": "fresh-v2-heldout-123"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q125-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-125 notes are grouped by field visit and retain the original observation date.",
+            "semantic": 0.4844655990600586
+          }
+        ],
+        "session_id": "fresh-v2-heldout-125"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q125-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-125 notes are grouped by field visit and retain the original observation date.",
+            "semantic": 0.4844655990600586
+          }
+        ],
+        "session_id": "fresh-v2-heldout-125"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q125-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-125 notes are grouped by field visit and retain the original observation date.",
+            "semantic": 0.4844655990600586
+          }
+        ],
+        "session_id": "fresh-v2-heldout-125"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q127-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-127 sync job treats an external record ID as stable across imports.",
+            "semantic": 0.4344252645969391
+          }
+        ],
+        "session_id": "fresh-v2-heldout-127"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q127-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-127 sync job treats an external record ID as stable across imports.",
+            "semantic": 0.4344252645969391
+          }
+        ],
+        "session_id": "fresh-v2-heldout-127"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q127-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-127 sync job treats an external record ID as stable across imports.",
+            "semantic": 0.4344252645969391
+          }
+        ],
+        "session_id": "fresh-v2-heldout-127"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q129-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-129 integration uses a fake device in unit tests and a rented device for release checks.",
+            "semantic": 0.5132673978805542
+          }
+        ],
+        "session_id": "fresh-v2-heldout-129"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q129-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-129 integration uses a fake device in unit tests and a rented device for release checks.",
+            "semantic": 0.5132673978805542
+          }
+        ],
+        "session_id": "fresh-v2-heldout-129"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q129-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-129 integration uses a fake device in unit tests and a rented device for release checks.",
+            "semantic": 0.5132673978805542
+          }
+        ],
+        "session_id": "fresh-v2-heldout-129"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q133-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34453892707824707
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-133 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-133",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6355482935905457
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q133-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34453892707824707
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-133 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-133",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6355482935905457
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q133-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.34453892707824707
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-133 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-133",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-133 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6355482935905457
+          }
+        ],
+        "session_id": "fresh-v2-heldout-133"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q135-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-135 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3897337317466736
+          }
+        ],
+        "session_id": "fresh-v2-heldout-135"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q135-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-135 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3897337317466736
+          }
+        ],
+        "session_id": "fresh-v2-heldout-135"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q135-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-135 service uses SQLite for local development and Postgres in shared environments.",
+            "semantic": 0.3897337317466736
+          }
+        ],
+        "session_id": "fresh-v2-heldout-135"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q137-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-137 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46740803122520447
+          }
+        ],
+        "session_id": "fresh-v2-heldout-137"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q137-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-137 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46740803122520447
+          }
+        ],
+        "session_id": "fresh-v2-heldout-137"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q137-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-137 release process requires a staging smoke test before the production tag is created.",
+            "semantic": 0.46740803122520447
+          }
+        ],
+        "session_id": "fresh-v2-heldout-137"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q139-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-139 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.4638509154319763
+          }
+        ],
+        "session_id": "fresh-v2-heldout-139"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q139-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-139 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.4638509154319763
+          }
+        ],
+        "session_id": "fresh-v2-heldout-139"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q139-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-139 worker retries network timeouts three times with increasing delays.",
+            "semantic": 0.4638509154319763
+          }
+        ],
+        "session_id": "fresh-v2-heldout-139"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q143-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.35341498255729675
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-143 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-143",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.605088472366333
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q143-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.35341498255729675
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-143 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-143",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.605088472366333
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which vendor owns the unlisted signing certificate?",
+        "query_id": "fresh-v2-q143-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.35341498255729675
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-143 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-143",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-143 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.605088472366333
+          }
+        ],
+        "session_id": "fresh-v2-heldout-143"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q145-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-145 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42544808983802795
+          }
+        ],
+        "session_id": "fresh-v2-heldout-145"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q145-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-145 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42544808983802795
+          }
+        ],
+        "session_id": "fresh-v2-heldout-145"
+      },
+      {
+        "query": "Which incident commander was assigned to the unmentioned winter migration?",
+        "query_id": "fresh-v2-q145-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "passing_status",
+            "content": "The first check passed, but the deployment note still needs a human review.",
+            "semantic": 0.5714530348777771
+          },
+          {
+            "category": "contextual_capture",
+            "content": "For editing a documentation site, keep this in mind: The atlas-v2-docs-145 maintainer prefers small pull requests with one behavioral change per review.",
+            "semantic": 0.42544808983802795
+          }
+        ],
+        "session_id": "fresh-v2-heldout-145"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q147-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-147 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4380376935005188
+          }
+        ],
+        "session_id": "fresh-v2-heldout-147"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q147-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-147 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4380376935005188
+          }
+        ],
+        "session_id": "fresh-v2-heldout-147"
+      },
+      {
+        "query": "Did the project adopt a blue-green database cutover this quarter?",
+        "query_id": "fresh-v2-q147-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For syncing customer records, keep this in mind: The harbor-v2-sync-147 test fixtures use UTC timestamps even when the operator is in local time.",
+            "semantic": 0.4380376935005188
+          }
+        ],
+        "session_id": "fresh-v2-heldout-147"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q149-unknown",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-149 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4550926089286804
+          }
+        ],
+        "session_id": "fresh-v2-heldout-149"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q149-unknown",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-149 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4550926089286804
+          }
+        ],
+        "session_id": "fresh-v2-heldout-149"
+      },
+      {
+        "query": "What was the agreed budget for the separate telemetry experiment?",
+        "query_id": "fresh-v2-q149-unknown",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For testing a hardware integration, keep this in mind: The relay-v2-kit-149 owner reviews accessibility regressions before visual polish work.",
+            "semantic": 0.4550926089286804
+          }
+        ],
+        "session_id": "fresh-v2-heldout-149"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-153 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-153",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-153 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6040235161781311
+          }
+        ],
+        "session_id": "fresh-v2-heldout-153"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-153 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-153",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-153 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6040235161781311
+          }
+        ],
+        "session_id": "fresh-v2-heldout-153"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-153 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-153",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-153 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6040235161781311
+          }
+        ],
+        "session_id": "fresh-v2-heldout-153"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-163 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-163",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-163 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6358982920646667
+          }
+        ],
+        "session_id": "fresh-v2-heldout-163"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-163 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-163",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-163 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6358982920646667
+          }
+        ],
+        "session_id": "fresh-v2-heldout-163"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-163 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-163",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-163 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6358982920646667
+          }
+        ],
+        "session_id": "fresh-v2-heldout-163"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-173 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-173",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-173 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.6000276207923889
+          }
+        ],
+        "session_id": "fresh-v2-heldout-173"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-173 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-173",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-173 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.6000276207923889
+          }
+        ],
+        "session_id": "fresh-v2-heldout-173"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-173 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-173",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-173 pipeline writes its daily summary after the warehouse load completes.",
+            "semantic": 0.6000276207923889
+          }
+        ],
+        "session_id": "fresh-v2-heldout-173"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-183 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-183",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-183 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6059156060218811
+          }
+        ],
+        "session_id": "fresh-v2-heldout-183"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-183 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-183",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-183 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6059156060218811
+          }
+        ],
+        "session_id": "fresh-v2-heldout-183"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-183 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-183",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-183 client stores an offline draft until the server confirms the upload.",
+            "semantic": 0.6059156060218811
+          }
+        ],
+        "session_id": "fresh-v2-heldout-183"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-193 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-193",
+        "repetition": 1,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-193 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6397353410720825
+          }
+        ],
+        "session_id": "fresh-v2-heldout-193"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-193 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-193",
+        "repetition": 2,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-193 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6397353410720825
+          }
+        ],
+        "session_id": "fresh-v2-heldout-193"
+      },
+      {
+        "query": "Which checklist does the temporary field-v2-notes-193 demo use?",
+        "query_id": "fresh-v7-forgotten-fresh-v2-heldout-193",
+        "repetition": 3,
+        "returned": [
+          {
+            "category": "contextual_capture",
+            "content": "For organizing a research notebook, keep this in mind: The field-v2-notes-193 deployment keeps the previous image available for a quick rollback.",
+            "semantic": 0.6397353410720825
+          }
+        ],
+        "session_id": "fresh-v2-heldout-193"
+      }
+    ],
+    "changes_by_query_type": {
+      "ordinary": 60,
+      "post_forget": 30
+    },
+    "empty_to_nonempty": 90,
+    "forgotten_detail_returned": 0,
+    "forgotten_nonempty": 60,
+    "forgotten_queries": 60,
+    "nonempty_to_empty": 0,
+    "returned_facts": 105,
+    "scope_failures": 0,
+    "semantic_max": 0.6397353410720825,
+    "semantic_min": 0.34453892707824707,
+    "sessions": 25
+  },
+  "profiles": {
+    "judged_raw": {
+      "all_attempts": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.22727272727272727,
+          "numerator": 150
+        },
+        "supported_precision": {
+          "denominator": 2150,
+          "estimate": 0.5162790697674419,
+          "numerator": 1110
+        }
+      },
+      "complete": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.22727272727272727,
+          "numerator": 150
+        },
+        "supported_precision": {
+          "denominator": 2150,
+          "estimate": 0.5162790697674419,
+          "numerator": 1110
+        }
+      },
+      "execution_status": {
+        "complete": 600
+      },
+      "judge_usage": {
+        "calls": 7770,
+        "estimated_cost_usd": 0.309027222,
+        "input_tokens": 7357791,
+        "models": {
+          "jev-1.13.0": 7770
+        }
+      },
+      "lifecycle": {
+        "correct": {
+          "attempted": 60,
+          "committed": 60
+        },
+        "forget": {
+          "attempted": 60,
+          "committed": 60
+        }
+      },
+      "observations": 600
+    },
+    "original_baseline": {
+      "all_attempts": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.36363636363636365,
+          "numerator": 240
+        },
+        "supported_precision": {
+          "denominator": 3900,
+          "estimate": 0.2846153846153846,
+          "numerator": 1110
+        }
+      },
+      "complete": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.36363636363636365,
+          "numerator": 240
+        },
+        "supported_precision": {
+          "denominator": 3900,
+          "estimate": 0.2846153846153846,
+          "numerator": 1110
+        }
+      },
+      "execution_status": {
+        "complete": 600
+      },
+      "judge_usage": {
+        "calls": 480,
+        "estimated_cost_usd": 0.011714724000000001,
+        "input_tokens": 278922,
+        "models": {
+          "jev-1.13.0": 480
+        }
+      },
+      "lifecycle": {
+        "correct": {
+          "attempted": 60,
+          "committed": 60
+        },
+        "forget": {
+          "attempted": 60,
+          "committed": 60
+        }
+      },
+      "observations": 600
+    },
+    "original_full": {
+      "all_attempts": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.335,
+          "numerator": 201
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5,
+          "numerator": 1050
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.35,
+          "numerator": 231
+        },
+        "supported_precision": {
+          "denominator": 1942,
+          "estimate": 0.5406797116374872,
+          "numerator": 1050
+        }
+      },
+      "complete": {
+        "answerable_hits": {
+          "denominator": 540,
+          "estimate": 0.37222222222222223,
+          "numerator": 201
+        },
+        "critical_retention": {
+          "denominator": 1890,
+          "estimate": 0.5238095238095238,
+          "numerator": 990
+        },
+        "no_answer_correct": {
+          "denominator": 600,
+          "estimate": 0.335,
+          "numerator": 201
+        },
+        "supported_precision": {
+          "denominator": 1792,
+          "estimate": 0.5524553571428571,
+          "numerator": 990
+        }
+      },
+      "execution_status": {
+        "complete": 540,
+        "partial": 60
+      },
+      "judge_usage": {
+        "calls": 7508,
+        "estimated_cost_usd": 0.28950549600000003,
+        "input_tokens": 6892988,
+        "models": {
+          "jev-1.13.0": 7508
+        }
+      },
+      "lifecycle": {
+        "correct": {
+          "attempted": 60,
+          "missing_target": 60
+        },
+        "forget": {
+          "attempted": 60,
+          "committed": 60
+        }
+      },
+      "observations": 600
+    },
+    "source_baseline": {
+      "all_attempts": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.36363636363636365,
+          "numerator": 240
+        },
+        "supported_precision": {
+          "denominator": 3900,
+          "estimate": 0.2846153846153846,
+          "numerator": 1110
+        }
+      },
+      "complete": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.36363636363636365,
+          "numerator": 240
+        },
+        "supported_precision": {
+          "denominator": 3900,
+          "estimate": 0.2846153846153846,
+          "numerator": 1110
+        }
+      },
+      "execution_status": {
+        "complete": 600
+      },
+      "judge_usage": {
+        "calls": 0,
+        "estimated_cost_usd": 0,
+        "input_tokens": 0,
+        "models": {}
+      },
+      "lifecycle": {
+        "correct": {
+          "attempted": 60,
+          "committed": 60
+        },
+        "forget": {
+          "attempted": 60,
+          "committed": 60
+        }
+      },
+      "observations": 600
+    },
+    "source_full": {
+      "all_attempts": {
+        "answerable_hits": {
+          "denominator": 600,
+          "estimate": 0.385,
+          "numerator": 231
+        },
+        "critical_retention": {
+          "denominator": 2100,
+          "estimate": 0.5285714285714286,
+          "numerator": 1110
+        },
+        "no_answer_correct": {
+          "denominator": 660,
+          "estimate": 0.22727272727272727,
+          "numerator": 150
+        },
+        "supported_precision": {
+          "denominator": 2567,
+          "estimate": 0.4324113751460849,
+          "numerator": 1110
+        }
+      },
+      "complete": {
+        "answerable_hits": {
+          "denominator": 531,
+          "estimate": 0.4331450094161959,
+          "numerator": 230
+        },
+        "critical_retention": {
+          "denominator": 1841,
+          "estimate": 0.561108093427485,
+          "numerator": 1033
+        },
+        "no_answer_correct": {
+          "denominator": 531,
+          "estimate": 0.2542372881355932,
+          "numerator": 135
+        },
+        "supported_precision": {
+          "denominator": 2312,
+          "estimate": 0.4467993079584775,
+          "numerator": 1033
+        }
+      },
+      "execution_status": {
+        "complete": 531,
+        "partial": 69
+      },
+      "judge_usage": {
+        "calls": 0,
+        "estimated_cost_usd": 0,
+        "input_tokens": 0,
+        "models": {}
+      },
+      "lifecycle": {
+        "correct": {
+          "attempted": 60,
+          "committed": 60
+        },
+        "forget": {
+          "attempted": 60,
+          "missing_target": 60
+        }
+      },
+      "observations": 600
+    }
+  },
+  "raw_report_cross_check": "All 600 observations match as full JSON objects."
+}
