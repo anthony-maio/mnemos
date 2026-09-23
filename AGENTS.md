@@ -1,5 +1,19 @@
 # AGENTS.md
 
+## TypeSafe and memory design
+
+Mnemos is a general-purpose memory plugin for agents. Design and evaluate it
+across personal assistance, relationships, research, planning, and work; coding
+is one use case. Keep core memory contracts independent of a particular host
+or task domain.
+
+Use the project skill at `.agents/skills/typesafe-ai/SKILL.md` when working on
+Mnemos memory design, Jev judgments, or the TypeSafe integration. Read its linked
+live documentation and the relevant cookbook before designing new questions or
+changing API behavior. Keep deterministic scope, authority, version, and deletion
+checks in code. Evaluate model decisions on Mnemos use cases; typed responses and
+provider examples do not establish memory quality.
+
 ## Mnemos Memory
 
 Use Mnemos through MCP automatically on every substantial coding task in this repository.
