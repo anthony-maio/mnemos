@@ -19,6 +19,7 @@ BUNDLE_NAME = "mnemos-heldout-abce821-v7-judged-typesafe-full"
 PREPARATION_SHA = "90a989cde0b73b828cad0ad6d8bc4214316cdb2fabf7b4f2beb942564f7a7dd5"
 ARCHIVE_SHA = "4ec4a93b3012589410210d14ec601d2023076a7e280f651eb365556a4cea7dd0"
 NUM_PARALLEL = "8"
+UV_VERSION = "0.11.8"
 ENDPOINT = "http://127.0.0.1:11434"
 PINS = """numpy==2.1.3
 pydantic==2.13.5
@@ -113,6 +114,78 @@ def finished(state, expected):
         state.get("status") in {"completed", "incomplete"}
         and state.get("completed_observations") == expected
     )
+
+
+def prepare_environment(local, interpreter):
+    """Use uv without the host's ensurepip; never reuse the failed stdlib venv."""
+    setup_log = local / "setup.log"
+    bootstrap = local / "bootstrap"
+    uv = bootstrap / "bin" / "uv"
+    venv = local / "eval-env"
+    python = venv / "bin" / "python"
+    requirements = local / "pinned-requirements.txt"
+    requirements.write_text(PINS)
+    with setup_log.open("a") as log:
+        if not uv.is_file():
+            subprocess.run(
+                [
+                    interpreter,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--disable-pip-version-check",
+                    "--no-deps",
+                    "--target",
+                    str(bootstrap),
+                    f"uv=={UV_VERSION}",
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
+            )
+        # Preserve a broken launcher-owned environment for diagnosis. The old
+        # /venv and all experiment checkpoints stay put.
+        if venv.exists():
+            try:
+                healthy = (
+                    python.is_file()
+                    and subprocess.run(
+                        [
+                            str(python),
+                            "-c",
+                            "import sys, sqlite3; assert sys.prefix != sys.base_prefix",
+                        ],
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                    ).returncode
+                    == 0
+                )
+            except OSError:
+                healthy = False
+            if not healthy:
+                venv.rename(local / f"eval-env.failed-{time.time_ns()}")
+        if not venv.exists():
+            subprocess.run(
+                [
+                    str(uv),
+                    "venv",
+                    "--no-project",
+                    "--no-python-downloads",
+                    "--python",
+                    interpreter,
+                    str(venv),
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
+            )
+        subprocess.run(
+            [str(uv), "pip", "install", "--python", str(python), "-r", str(requirements)],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
+    return python
 
 
 def verify_resume(state, gpu, prep):
@@ -269,21 +342,11 @@ def main():
     verify_resume(state, gpu, prep)
     print("GPU:", gpu_info, "MiB; source:", prep["source_commit"][:12])
 
-    # A private environment avoids replacing Colab kernel dependencies.
-    venv = local / "venv"
-    python = venv / "bin" / "python"
-    if not python.exists():
-        subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+    # Keep Colab's Python version, but do not depend on its ensurepip package.
+    print("Preparing isolated dependencies with uv; details in setup.log", flush=True)
+    python = prepare_environment(local, sys.executable)
     requirements = local / "pinned-requirements.txt"
-    requirements.write_text(PINS)
     setup_log = local / "setup.log"
-    with setup_log.open("a") as log:
-        subprocess.run(
-            [str(python), "-m", "pip", "install", "-q", "-r", str(requirements)],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
     shutil.copyfile(requirements, mirror / "pinned-requirements.txt")
     env = dict(
         os.environ,

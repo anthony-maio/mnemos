@@ -28,6 +28,8 @@ The proposed general-purpose retrieval experiment is not included; it is not imp
 
 - The bundle already lives in `MyDrive/mnemos-eval/`. The notebook verifies its hashes,
   installs pinned dependencies and Ollama 0.34.2, probes TypeSafe, and checks model weights.
+- Setup revision 2 uses uv to create the isolated environment without system `ensurepip`.
+  It keeps Colab's Python version and preserves the old failed `venv` directory.
 - **A100 is recommended** because our completed comparison used it. H100 is unnecessary.
   Another GPU with at least 40 GB VRAM can be tried; actual GPU identity, inference,
   and GPU loading are checked. A 96 GB G4 has not been validated for this pinned stack.

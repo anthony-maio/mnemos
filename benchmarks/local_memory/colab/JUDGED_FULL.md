@@ -39,6 +39,19 @@ comparison with prior runs after completion.
 or embedded credentials. Changing the launcher does not change the archived
 evaluation source or its options.
 
+Setup revision 2 replaces `python -m venv` with uv 0.11.8, installed into a
+launcher-local bootstrap directory through the kernel's existing pip. uv creates
+and populates `eval-env` without requiring system ensurepip or pip inside that
+environment. Colab's Python version and all dependency pins remain unchanged.
+The previous incomplete `venv` is preserved. All bootstrap output now goes into
+`setup.log`, which is mirrored on failure. This addresses the reported Python
+3.13 environment-creation failure; the original venv stderr was not retained,
+so missing ensurepip is a likely cause rather than a confirmed diagnosis.
+
+The new setup was executed locally against the complete pinned requirements,
+including a second invocation to exercise reuse, with a broken legacy venv
+present. The environment can import the frozen benchmark with no installed pip.
+
 Local validation on 2026-09-23:
 
 - 16 focused tests passed across notebook, runner, and TypeSafe model probe tests.
