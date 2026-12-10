@@ -205,7 +205,7 @@ def run(manifest_path: Path, expected_sha256: str, *, check_only: bool) -> dict[
                 capture_output=True,
                 text=True,
                 timeout=60,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
             )
             record["service_stop_returncode"] = stopped.returncode
             deadline = time.monotonic() + 20

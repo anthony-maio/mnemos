@@ -108,7 +108,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             ["git", "init", "--quiet"],
             cwd=project,
             check=True,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         (project / ".mnemos").mkdir()
         (project / ".mnemos/mnemos.toml").write_text("", encoding="utf-8")
