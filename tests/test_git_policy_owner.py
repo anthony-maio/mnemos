@@ -1,4 +1,5 @@
 import os
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,19 @@ def setup(repo):
     owner = module.GitPolicyOwner(repo, runtime_files=())
     cache, calls = recorder()
     return owner, cache, calls
+
+
+@pytest.mark.parametrize(
+    "content", [b"", b"runtime", b"runtime" * 40_000], ids=["empty", "small", "multiple-blocks"]
+)
+def test_executable_fingerprint_without_python_311_file_digest(tmp_path, monkeypatch, content):
+    binary = tmp_path / "runtime.bin"
+    binary.write_bytes(content)
+    monkeypatch.delattr(hashlib, "file_digest", raising=False)
+
+    observation = module._executable_observation(binary)
+
+    assert observation[-1] == hashlib.sha256(content).hexdigest()
 
 
 def test_unchanged_policy_reuses_closure_and_identity(repo, monkeypatch):
@@ -67,7 +81,7 @@ def test_unsupported_runtime_config_delegates_without_reuse(repo, monkeypatch):
 @pytest.mark.skipif(os.name != "nt", reason="Windows wrapper HOME selection")
 def test_home_selection_observes_creation_removal_and_explicit_override(tmp_path):
     candidate = tmp_path / "home"
-    environment = {"HOMEDRIVE": candidate.drive, "HOMEPATH": str(candidate)[len(candidate.drive):]}
+    environment = {"HOMEDRIVE": candidate.drive, "HOMEPATH": str(candidate)[len(candidate.drive) :]}
     absent = module._home_selection_observation(environment)
     candidate.mkdir()
     assert module._home_selection_observation(environment) != absent
@@ -157,7 +171,7 @@ def test_new_home_directory_cannot_hide_authoritative_git_failure(repo, tmp_path
     monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
     monkeypatch.setenv("USERPROFILE", str(profile))
     monkeypatch.setenv("HOMEDRIVE", roaming.drive)
-    monkeypatch.setenv("HOMEPATH", str(roaming)[len(roaming.drive):])
+    monkeypatch.setenv("HOMEPATH", str(roaming)[len(roaming.drive) :])
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     owner, cache, calls = setup(repo)
     cache.resolve(repo, policy_probe=owner.probe)

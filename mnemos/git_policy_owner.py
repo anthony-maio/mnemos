@@ -76,7 +76,18 @@ def _executable_observation(path: Path) -> tuple[object, ...]:
     security = _security_identity(path, before)
     with path.open("rb") as stream:
         opened = os.fstat(stream.fileno())
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        hasher = hashlib.sha256()
+        remaining = before.st_size
+        # Bound the read even if the file keeps growing during observation.
+        while remaining:
+            chunk = stream.read(min(65_536, remaining))
+            if not chunk:
+                raise ValueError("Executable changed while reading")
+            hasher.update(chunk)
+            remaining -= len(chunk)
+        if stream.read(1):
+            raise ValueError("Executable changed while reading")
+        digest = hasher.hexdigest()
     after = path.lstat()
 
     def identity(info):
@@ -158,7 +169,11 @@ class GitPolicyOwner:
             self.runtime_binding.validate(executable, observations)
         routing = _routing_snapshot(self.root)
         home_selection = _home_selection_observation(environment)
-        return (tuple(sorted(environment.items())), observations, routing, home_selection), executable, environment
+        return (
+            (tuple(sorted(environment.items())), observations, routing, home_selection),
+            executable,
+            environment,
+        )
 
     def probe(self) -> str | None:
         """Return a generation only when all declared observations are stable."""
