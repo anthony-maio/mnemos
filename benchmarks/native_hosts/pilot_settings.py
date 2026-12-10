@@ -2,7 +2,11 @@
 
 import json
 from pathlib import Path
-import tomllib
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10
+    import tomli as tomllib
 from typing import Any
 
 
