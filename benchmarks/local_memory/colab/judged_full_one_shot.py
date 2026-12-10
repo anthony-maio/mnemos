@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.request
 import zipfile
+from typing import Any, Mapping, cast
 
 BUNDLE_NAME = "mnemos-heldout-abce821-v7-judged-typesafe-full"
 PREPARATION_SHA = "90a989cde0b73b828cad0ad6d8bc4214316cdb2fabf7b4f2beb942564f7a7dd5"
@@ -86,11 +87,11 @@ raise SystemExit(exit_code)
 """
 
 
-def read_json(path):
-    return json.loads(path.read_text()) if path.is_file() else {}
+def read_json(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text())) if path.is_file() else {}
 
 
-def verify_inputs(bundle, source):
+def verify_inputs(bundle: Path, source: Path) -> dict[str, Any]:
     preparation = bundle / "preparation.json"
     if hashlib.sha256(preparation.read_bytes()).hexdigest() != PREPARATION_SHA:
         raise RuntimeError("The repaired preparation.json hash differs. No run started.")
@@ -109,14 +110,14 @@ def verify_inputs(bundle, source):
     return prep
 
 
-def finished(state, expected):
+def finished(state: Mapping[str, Any], expected: int) -> bool:
     return (
         state.get("status") in {"completed", "incomplete"}
         and state.get("completed_observations") == expected
     )
 
 
-def prepare_environment(local, interpreter):
+def prepare_environment(local: Path, interpreter: str) -> Path:
     """Use uv without the host's ensurepip; never reuse the failed stdlib venv."""
     setup_log = local / "setup.log"
     bootstrap = local / "bootstrap"
@@ -188,7 +189,7 @@ def prepare_environment(local, interpreter):
     return python
 
 
-def verify_resume(state, gpu, prep):
+def verify_resume(state: Mapping[str, Any], gpu: str, prep: Mapping[str, Any]) -> None:
     binding = state.get("binding", {})
     expected = {
         "gpu": gpu,
@@ -206,7 +207,7 @@ def verify_resume(state, gpu, prep):
         )
 
 
-def active_runner(bundle, worker):
+def active_runner(bundle: Path, worker: Path) -> bool:
     for proc in Path("/proc").iterdir():
         if not proc.name.isdigit():
             continue
@@ -222,16 +223,16 @@ def active_runner(bundle, worker):
     return False
 
 
-def request(path, payload=None, timeout=30):
+def request(path: str, payload: dict[str, Any] | None = None, timeout: int = 30) -> dict[str, Any]:
     data = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(
         ENDPOINT + path, data=data, headers={"Content-Type": "application/json"}
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
-        return json.load(response)
+        return cast(dict[str, Any], json.load(response))
 
 
-def verify_server_settings(expected):
+def verify_server_settings(expected: Mapping[str, str]) -> None:
     # The frozen runner binds settings from its environment. Verify that an
     # already-running server actually uses those settings before accepting it.
     for proc in Path("/proc").iterdir():
@@ -255,7 +256,7 @@ def verify_server_settings(expected):
     raise RuntimeError("Cannot verify the existing Ollama server settings. Use a fresh runtime.")
 
 
-def wait_for_run(bundle, worker, local, mirror, expected):
+def wait_for_run(bundle: Path, worker: Path, local: Path, mirror: Path, expected: int) -> None:
     while active_runner(bundle, worker):
         checkpoint = read_json(local / "work" / "full.checkpoint.json")
         count = len(checkpoint.get("completed_observation_ids", []))
@@ -288,7 +289,7 @@ def wait_for_run(bundle, worker, local, mirror, expected):
         raise RuntimeError("Run did not finish all observations. Status and logs are on Drive.")
 
 
-def main():
+def main() -> None:
     from google.colab import drive, userdata
 
     drive.mount("/content/drive")
