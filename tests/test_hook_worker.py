@@ -330,6 +330,7 @@ raise SystemExit(main(['codex']))
                 text=True,
                 capture_output=True,
                 cwd=configured,
+                env=dict(os.environ),
                 timeout=15,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
