@@ -9,6 +9,9 @@
 - Updated NumPy normalization and provider type narrowing for current type checkers.
 - Retrieval metadata updates no longer rewrite SQLite's full-text index. Existing databases receive the narrower trigger when opened.
 - Benchmark document timestamps now preserve dataset order independently of clock resolution and ingestion speed, eliminating timing-dependent recency results.
+- Make graph-neighbor replacement atomic. A failed insert restores the previous
+  edges, and success or failure preserves any caller-owned transaction. The
+  missing-source guard from PR #5 remains in place while the write lock is held.
 
 ## 0.6.0 — 2026-03-31
 
