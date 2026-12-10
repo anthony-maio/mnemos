@@ -95,7 +95,7 @@ if _builtins_base_exception_group is not None:
 try:
     from exceptiongroup import BaseExceptionGroup as _backport_base_exception_group
 except ImportError:  # pragma: no cover - only used on Python < 3.11
-    _backport_base_exception_group = None
+    pass
 else:
     if _backport_base_exception_group not in _exception_group_types:
         _exception_group_types.append(_backport_base_exception_group)
