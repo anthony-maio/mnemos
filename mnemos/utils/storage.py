@@ -1289,6 +1289,11 @@ class SQLiteStore(MemoryStore):
         );
     """
 
+    _CREATE_FACT_EVIDENCE_LOOKUP_INDEX_SQL = """
+        CREATE INDEX IF NOT EXISTS idx_fact_evidence_fact_time
+        ON fact_evidence(fact_id, created_at);
+    """
+
     _CREATE_FACT_REVISIONS_SQL = """
         CREATE TABLE IF NOT EXISTS fact_revisions (
             revision_id TEXT PRIMARY KEY,
@@ -1378,6 +1383,12 @@ class SQLiteStore(MemoryStore):
     """
 
     _SCHEMA_VERSION = "10"
+    _CREATE_SCOPE_RANK_INDEX_SQL = """
+        CREATE INDEX IF NOT EXISTS idx_memory_chunks_scope_rank ON memory_chunks(
+            user_profile_id, json_extract(metadata, '$.scope'),
+            json_extract(metadata, '$.scope_id'), json_extract(metadata, '$.workspace_id'),
+            json_extract(metadata, '$.source'), id)
+    """
     _CHUNK_SELECT_COLUMNS = """
         id, content, embedding, metadata, salience, cognitive_state,
         created_at, updated_at,
@@ -1641,6 +1652,7 @@ class SQLiteStore(MemoryStore):
         self._ensure_column("memory_jobs", "lease_token", "TEXT")
         self._ensure_column("memory_jobs", "provider_failures", "INTEGER NOT NULL DEFAULT 0")
         self._conn.execute(self._CREATE_FACT_EVIDENCE_SQL)
+        self._conn.execute(self._CREATE_FACT_EVIDENCE_LOOKUP_INDEX_SQL)
         self._conn.execute(self._CREATE_FACT_REVISIONS_SQL)
         self._conn.execute(self._CREATE_MEMORY_SUPPRESSIONS_SQL)
         self._ensure_column("memory_suppressions", "superseded_at", "TEXT")
@@ -1734,6 +1746,10 @@ class SQLiteStore(MemoryStore):
         self._conn.execute("""CREATE INDEX IF NOT EXISTS idx_memory_chunks_scope
             ON memory_chunks(user_profile_id, json_extract(metadata, '$.scope'),
                              json_extract(metadata, '$.scope_id'))""")
+        # Keep scope, membership and source-view predicates in the ranking index.
+        # SQLite maintains expression values atomically with the authoritative
+        # chunk, including writes from an already-open or older client.
+        self._conn.execute(self._CREATE_SCOPE_RANK_INDEX_SQL)
         self._conn.execute(
             "INSERT OR IGNORE INTO mnemos_meta(key, value) VALUES ('migration_5', 'applied')"
         )
@@ -2517,8 +2533,13 @@ class SQLiteStore(MemoryStore):
                     AND dimension=?), 0.0)"""
                 vector_bindings = [self._serialize_vec(query_embedding), len(query_embedding)]
                 rows = self._conn.execute(
-                    f"SELECT {self._CHUNK_SELECT_COLUMNS}, {distance} AS similarity "
-                    f"FROM memory_chunks WHERE {where} ORDER BY similarity DESC, id LIMIT ?",
+                    "WITH ranked AS ("
+                    f"SELECT rowid AS chunk_rowid, id, {distance} AS similarity "
+                    "FROM memory_chunks INDEXED BY idx_memory_chunks_scope_rank "
+                    f"WHERE {where} ORDER BY similarity DESC, id LIMIT ?) "
+                    f"SELECT {self._CHUNK_SELECT_COLUMNS_QUALIFIED}, ranked.similarity "
+                    "FROM ranked JOIN memory_chunks ON memory_chunks.rowid=ranked.chunk_rowid "
+                    "ORDER BY ranked.similarity DESC, ranked.id",
                     [*vector_bindings, *bindings, top_k],
                 ).fetchall()
             self.last_retrieval_backend = "sqlite_vec_scoped_exact_cosine"
@@ -2564,11 +2585,21 @@ class SQLiteStore(MemoryStore):
             return []
         columns = self._CHUNK_SELECT_COLUMNS_QUALIFIED
         with self._lock:
+            # Unary plus keeps the integer rowid unchanged, but prevents SQLite
+            # from turning IN into a separate FTS MATCH lookup per eligible row.
+            # Scan MATCH once and check the indexed scope set before the limit.
             rows = self._conn.execute(
-                f"SELECT {columns} FROM memory_fts "
+                "WITH ranked AS ("
+                "SELECT memory_fts.rowid AS chunk_rowid, memory_chunks.id AS id, "
+                "bm25(memory_fts) AS rank FROM memory_fts "
                 "JOIN memory_chunks ON memory_chunks.rowid=memory_fts.rowid "
-                f"WHERE {where} AND memory_fts MATCH ? "
-                "ORDER BY bm25(memory_fts), memory_chunks.id LIMIT ?",
+                "WHERE +memory_fts.rowid IN ("
+                "SELECT rowid FROM memory_chunks INDEXED BY idx_memory_chunks_scope_rank "
+                f"WHERE {where}) AND memory_fts MATCH ? "
+                "ORDER BY rank, memory_chunks.id LIMIT ?) "
+                f"SELECT {columns} FROM ranked "
+                "JOIN memory_chunks ON memory_chunks.rowid=ranked.chunk_rowid "
+                "ORDER BY ranked.rank, ranked.id",
                 [*bindings, match, top_k],
             ).fetchall()
         return [self._row_to_chunk(row) for row in rows]
@@ -5597,21 +5628,24 @@ class SQLiteStore(MemoryStore):
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
-                all_targets = {
+                all_ids = set(validated) | {
                     target for preferences in validated.values() for target in preferences
                 }
                 existing: set[str] = set()
-                if all_targets:
-                    placeholders = ", ".join("?" for _ in all_targets)
+                if all_ids:
+                    placeholders = ", ".join("?" for _ in all_ids)
                     existing = {
                         str(row[0])
                         for row in self._conn.execute(
                             f"SELECT id FROM memory_chunks WHERE id IN ({placeholders})",
-                            tuple(all_targets),
+                            tuple(all_ids),
                         ).fetchall()
                     }
                 now = datetime.now(timezone.utc).isoformat()
                 for source_id, preferences in validated.items():
+                    # Another client may have deleted a cached graph source.
+                    if source_id not in existing:
+                        continue
                     self._conn.execute(
                         "DELETE FROM memory_edges WHERE source_id = ? AND edge_type = ?",
                         (source_id, self._GRAPH_PREFERENCE_EDGE_TYPE),
@@ -5874,49 +5908,63 @@ class SQLiteStore(MemoryStore):
 
     def replace_graph_neighbors(self, chunk_id: str, neighbors: dict[str, float]) -> None:
         with self._lock:
-            self._conn.execute(
-                "DELETE FROM memory_edges WHERE source_id = ? AND edge_type = ?",
-                (chunk_id, self._GRAPH_EDGE_TYPE),
-            )
+            # A savepoint makes replacement atomic without committing a caller's
+            # transaction. The DELETE acquires the writer lock before checking
+            # source/target existence, so another connection cannot race the check.
+            self._conn.execute("SAVEPOINT mnemos_graph_neighbors")
+            try:
+                self._conn.execute(
+                    "DELETE FROM memory_edges WHERE source_id = ? AND edge_type = ?",
+                    (chunk_id, self._GRAPH_EDGE_TYPE),
+                )
+                if (
+                    self._conn.execute(
+                        "SELECT 1 FROM memory_chunks WHERE id = ?", (chunk_id,)
+                    ).fetchone()
+                    is not None
+                ):
+                    if neighbors:
+                        target_ids = [target_id for target_id in neighbors if target_id != chunk_id]
+                        existing_targets: set[str] = set()
+                        if target_ids:
+                            placeholders = ", ".join("?" for _ in target_ids)
+                            existing_targets = {
+                                str(row[0])
+                                for row in self._conn.execute(
+                                    f"SELECT id FROM memory_chunks WHERE id IN ({placeholders})",
+                                    tuple(target_ids),
+                                ).fetchall()
+                            }
 
-            if neighbors:
-                target_ids = [target_id for target_id in neighbors if target_id != chunk_id]
-                existing_targets: set[str] = set()
-                if target_ids:
-                    placeholders = ", ".join("?" for _ in target_ids)
-                    existing_targets = {
-                        str(row[0])
-                        for row in self._conn.execute(
-                            f"SELECT id FROM memory_chunks WHERE id IN ({placeholders})",
-                            tuple(target_ids),
-                        ).fetchall()
-                    }
+                        now = datetime.now(timezone.utc).isoformat()
+                        rows = [
+                            (chunk_id, target_id, float(weight), self._GRAPH_EDGE_TYPE, now)
+                            for target_id, weight in neighbors.items()
+                            if target_id != chunk_id and target_id in existing_targets
+                        ]
+                        if rows:
+                            self._conn.executemany(
+                                """
+                                INSERT INTO memory_edges(
+                                    source_id, target_id, weight, edge_type, updated_at)
+                                VALUES (?, ?, ?, ?, ?)
+                                ON CONFLICT(source_id, target_id, edge_type) DO UPDATE SET
+                                    weight=excluded.weight,
+                                    updated_at=excluded.updated_at
+                                """,
+                                rows,
+                            )
 
-                now = datetime.now(timezone.utc).isoformat()
-                rows = [
-                    (chunk_id, target_id, float(weight), self._GRAPH_EDGE_TYPE, now)
-                    for target_id, weight in neighbors.items()
-                    if target_id != chunk_id and target_id in existing_targets
-                ]
-                if rows:
-                    self._conn.executemany(
-                        """
-                        INSERT INTO memory_edges(source_id, target_id, weight, edge_type, updated_at)
-                        VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT(source_id, target_id, edge_type) DO UPDATE SET
-                            weight=excluded.weight,
-                            updated_at=excluded.updated_at
-                        """,
-                        rows,
+                    self._conn.execute(
+                        "INSERT INTO mnemos_meta(key,value) VALUES (?, '1') "
+                        "ON CONFLICT(key) DO UPDATE SET value='1'",
+                        (self._GRAPH_LEGACY_EDGE_KEY,),
                     )
-
-            self._conn.execute(
-                "INSERT INTO mnemos_meta(key,value) VALUES (?, '1') "
-                "ON CONFLICT(key) DO UPDATE SET value='1'",
-                (self._GRAPH_LEGACY_EDGE_KEY,),
-            )
-
-            self._conn.commit()
+                self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
+            except BaseException:
+                self._conn.execute("ROLLBACK TO SAVEPOINT mnemos_graph_neighbors")
+                self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
+                raise
 
     def get_stats(self) -> dict[str, Any]:
         """Return statistics from the database."""

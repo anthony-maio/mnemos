@@ -1,5 +1,141 @@
 # Client compatibility and observed evidence
 
+## November 7, 2026 latest acceptance limits
+
+The frozen `f5a944ea` wheel passes its bounded native Codex v12 explicit-memory
+lifecycle with hooks disabled. Full configuration acceptance and actual pilot
+use remain open. No later test below transfers acceptance to another artifact.
+
+The [installed retrieval/support comparison](validation/2026-11-07/retrieval-support-development-v1.md)
+uses actual returned candidates across 272 observations and 68 known questions.
+Precision is 94.74%, expected-fact retention is 90%, correct abstention is 52/56
+and complete p95 is 8,641.48 ms. Precision, retention and latency fail. The
+comparison is closed, the treatment stays experimental and no fresh acceptance
+has been started from this result.
+
+The [installed pilot command timing](validation/2026-11-07/installed-pilot-command-timing-v1.md)
+uses the same frozen wheel and 10,000-fact snapshot for both launchers. Complete
+recall p95 is 1,098.84 ms for Python and 1,508.41 ms for the native experiment,
+above 500 ms. Stop p95 is 1,359.04/360.88 ms and prompt p95 is 2,992.09/2,036.34 ms.
+Neither launcher provides an early durable acknowledgment. Internal persistence
+is not a host acknowledgment or a replacement for the 100 ms capture target.
+The 160 matching output pairs and 208 recovered captures establish integrity
+for this run, not native-host timing or pilot reliability. All prior results
+retain their dates, artifacts and original pass/fail labels.
+
+The optional explicit-MCP learning proposal is inactive and unapproved. It
+cannot count toward the original two-week pilot or semantic-quality gates.
+
+## November 7, 2026 evidence-index checkpoint
+
+Product `f5a944ea` passes [3,674 full-suite tests with four platform skips](validation/2026-11-07/full-regression-fact-evidence-index-v1.md).
+All 75 experimental native-launcher subprocess tests run and pass. The
+[isolated installed artifact](validation/2026-11-07/fact-evidence-index-install-v1.md)
+also passes real-BGE CLI/MCP remember, inspection, service restart, same-ID recall
+and project isolation. Its evidence index preserves equal-time ordering across
+restart. The package remains an unpublished development candidate.
+
+The [complete installed comparison](validation/2026-11-07/fact-evidence-index-performance-v1.md)
+uses the same native launcher in both arms. All 160 output/context pairs match,
+all 208 captures survive restart, and every job completes. Indexed recall p95
+passes 500 ms at 104.92 ms. Complete Stop/prompt p95 is 321.73/365.53 ms; both
+fail that experiment's whole-command 100 ms limit. The original requirement is
+100 ms for durable capture; direct acknowledgment timing remains unproven. The
+[prospective timing distinction](plans/2026-11-07-candidate-convergence.md) does
+not change the recorded failures. Earlier results retain their separate bindings.
+
+The latest [native Codex lifecycle](validation/2026-11-07/native-codex-v12.md)
+passes all six phases on this same `f5a944ea` wheel, with 19 correlated calls,
+reviewed forgetting and suppressed original-source replay. All six inventories
+and installed guidance delivery verify. Hooks were disabled; no trust bypass
+was used. The earlier Codex v11 and Claude v5 results retain their own bindings.
+This pass does not establish automatic capture, normal hook trust, the complete
+pilot configuration or the experimental native launcher.
+
+The [refreshed private pilot preparation](validation/2026-11-07/persistent-pilot-v4.md)
+uses the same wheel. Its 96 installed package files, 57 dependency versions,
+four configuration probes and seven disposable application/rollback checks
+pass. Live settings remain unchanged. The pilot is inactive at zero days;
+quality, durable acknowledgment, normal hook trust and actual use remain open.
+
+## November 7, 2026 pilot integration checkpoint
+
+The [Claude pilot integration check](validation/2026-11-07/native-pilot-claude.md)
+loaded the drafted project MCP and local hook settings using the installed
+`6d0e5ba6` wheel. One print-mode session restarted the disposable store,
+retrieved and inspected the seed, and captured five raw records with verified
+physical project/profile/session identity. Cleanup passed and the real pilot
+stayed inactive. The prompt and Stop hooks still reported degraded identity:
+one provisional prompt record is separate from its UUID-backed transcript
+record. Its capture-only job and four extraction jobs remain pending; the seed
+is the sole fact. This bounded integration pass does not establish complete
+capture identity, interactive approval, Codex pilot hooks or daily use.
+
+The subsequent [Codex pilot integration check](validation/2026-11-07/native-pilot-codex.md)
+passed on the same installed wheel. Two correlated native calls retrieved and
+inspected the controller seed. UserPromptSubmit and Stop persisted one user
+prompt and one assistant reply with normal identities and a shared native turn.
+Their completed jobs produced two unasserted raw chunks, not accepted facts.
+Cleanup passed. The run used an invocation-only trust override after strict
+command and artifact validation; ordinary interactive trust and all-hook
+coverage remain unverified. Both pilot integrations remain synthetic checks.
+
+The [configuration rollback rehearsal](validation/2026-11-07/pilot-config-rollback.md)
+also passed exact application/restore checks for all seven drafts and fourteen
+drift refusals on disposable copies. Nine live paths stayed unchanged. These
+results do not apply the draft, pass recovery/quality gates or start daily use.
+
+The [Codex pilot startup-outage check](validation/2026-11-07/native-pilot-codex-outage.md)
+then passed on the same installed wheel with normal auto-start enabled. A held
+runtime lock blocked startup during one native turn; both messages entered the
+outbox. Releasing the lock and making an ordinary health request drained them,
+and maintenance completed two unasserted raw chunks. Exact source replay and
+a second restart preserved the completed rows and explicit control. Cleanup
+passed. This covers one simulated startup fault; provider failure, mid-write
+crash, ordinary trust, quality and actual daily use remain open.
+
+A separate [installed embedding recovery check](validation/2026-11-07/pilot-embedding-recovery.md)
+passed one injected typed provider failure on `6d0e5ba6`. Two writes stayed
+pending during the fault, existing recall reported lexical-only degradation,
+and ordinary installed service restart restored real semantic processing after
+the unchanged backoff. Exact replay and another restart preserved rows. This
+API check adds no native-host evidence and does not establish natural ONNX
+failure classification, extraction quality or daily use.
+
+## November 6, 2026 checkpoint
+
+The [native Codex v7 check](validation/2026-11-06/native-codex-v7-checkpoint.md)
+passed all six explicit-memory phases on installed product `6d0e5ba6` with
+runner `6c12ff94`: teach and inspect, restarted recall, same-ID correction,
+corrected recall, reviewed forgetting, and final recall after restart and
+original-source replay. All 19 MCP calls completed with verified native call
+correlation. Source evidence, retained controls, scope isolation and cleanup
+passed. This is one synthetic scenario and one run, with experimental modules
+disabled. The earlier [v6 pass and failed attempts](validation/2026-11-06/native-codex-checkpoint.md)
+retain their original artifact bindings and outcomes.
+
+The same product passed isolated installed CLI/MCP checks. The later
+[full source suite](validation/2026-11-06/full-regression-codex-v7.md)
+at `6c12ff94` passed 2,845 tests with four platform-specific skips and the
+canonical website explicitly selected.
+
+[Claude v5](validation/2026-11-06/native-claude-v5-checkpoint.md) passed all six
+phases on installed product `6d0e5ba6`, with runner `15229fb7`, Claude Code
+2.1.191 and `claude-sonnet-4-6`. All 29 calls passed native correlation and
+result checks. Each startup advertised exactly the permitted tools. Complete
+reviewed deletion, ten exact original-source replay suppressions, final
+restarted recall, retained controls and cleanup passed. Both credential sources
+were unchanged. The earlier failed attempts remain preserved.
+
+This is one synthetic run on the named wheel. Its forget phase used $0.4962732
+of the $0.50 phase allowance; the pass does not establish a comfortable cost
+margin or broader reliability. Current-candidate Hermes acceptance, automatic
+extraction, native tokenizer compatibility and actual pilot use remain open.
+Codex v7 and Claude v5 now share the same wheel binding. Neither pass transfers
+automatically to later wheels or the separate pilot launcher configuration.
+
+## Earlier checkpoints
+
 The [Codex outage run](validation/2026-09-20/native-codex-outage-v1/README.md)
 passes one stopped-service raw-capture recovery on verified product `9722d92`.
 Two exact native messages remained buffered, then persisted after restart with

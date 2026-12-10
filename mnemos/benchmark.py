@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from .config import MnemosConfig, MutableRAGConfig, SurprisalConfig
+from .config import MnemosConfig, ModuleConfig, MutableRAGConfig, SurprisalConfig
 from .engine import MnemosEngine
 from .runtime import build_embedder_from_env
 from .types import Interaction, MemoryChunk, RetrievalFeedbackEvent
@@ -29,7 +29,12 @@ from .utils.embeddings import embed_batch_for_role, embed_text_for_role
 from .utils.llm import MockLLMProvider
 from .utils.storage import InMemoryStore, MemoryStore, SQLiteStore
 
-BENCHMARK_DATASET_DIR = Path(__file__).resolve().parents[1] / "benchmarks" / "datasets"
+_PACKAGE_DATASET_DIR = Path(__file__).resolve().parent / "resources" / "benchmark-datasets"
+BENCHMARK_DATASET_DIR = (
+    _PACKAGE_DATASET_DIR
+    if _PACKAGE_DATASET_DIR.is_dir()
+    else Path(__file__).resolve().parents[1] / "benchmarks" / "datasets"
+)
 DATASET_PACKS: dict[str, tuple[str, ...]] = {
     "claim-driving": (
         "contradiction-update-v1.jsonl",
@@ -845,6 +850,9 @@ def run_retrieval_benchmark(
     else:
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=ModuleConfig(
+                    surprisal=True, mutable_rag=True, affective=True, sleep=True, spreading=True
+                ),
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 mutable_rag=MutableRAGConfig(enabled=False),
             ),

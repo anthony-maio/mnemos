@@ -40,6 +40,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
+from ._descriptor_io import read_descriptor_text, replace_descriptor
 from .jobs import FactNotFoundError, JobNotFoundError
 from .errors import (
     RELATED_FORGET_REJECTIONS,
@@ -134,7 +135,7 @@ def _windows_dacl_matches(path: Path, desired: Any, advapi32: Any, kernel32: Any
 
 def _protect_private_path(path: Path) -> None:
     """Apply owner-only ACLs where POSIX mode bits are not sufficient."""
-    if os.name != "nt":
+    if sys.platform != "win32":
         try:
             os.chmod(path, 0o700 if path.is_dir() else 0o600)
         except OSError as exc:
@@ -302,7 +303,7 @@ def _write_private_json(
         deadline = time.monotonic() + min(0.25, max(0.0, replace_timeout))
         while True:
             try:
-                os.replace(temporary, path)
+                replace_descriptor(temporary, path)
                 break
             except OSError as exc:
                 # Windows readers can briefly deny replacement even when the
@@ -328,7 +329,7 @@ def _write_private_json(
 def read_runtime_descriptor(path: str | Path | None = None) -> dict[str, Any] | None:
     target = Path(path).expanduser() if path is not None else default_descriptor_path()
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw = json.loads(read_descriptor_text(target))
     except (OSError, json.JSONDecodeError):
         return None
     if not isinstance(raw, dict):

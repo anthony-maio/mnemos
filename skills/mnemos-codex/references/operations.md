@@ -19,6 +19,40 @@ The unreleased local-memory checkout implements a Codex command-hook adapter. Ve
 4. Finish substantial work with `mnemos_consolidate`.
 5. Use `mnemos_inspect` if a retrieved memory looks wrong.
 
+Keep the `job_id` returned by `mnemos_store` or `mnemos_correct`. A committed
+event can still be pending. `mnemos_consolidate` returns aggregate maintenance
+counts and health; it does not return a job ID. Pass the original job ID to
+`mnemos_job_status` and check `job.status` and its result before reporting
+completion. For a correction, inspect the fact again to verify the same ID,
+new content and advanced version. A batch count alone does not prove that job
+completed.
+
+For related forgetting, inspect the target and call `mnemos_forget_preview`.
+If `review.next_cursor` is present, read every page with that cursor and the
+same target, version and limit. Fragments retain exact fields and long text
+at the reported paths and offsets. Restart if the snapshot changes. Only the
+last page of a complete snapshot provides apply preconditions. Prefer the
+reviewed `selection_ref` values in `selected_fact_refs` and
+`selected_source_refs`; include each chosen candidate's `required_source_refs`.
+Use the underlying fact IDs to inspect selected candidates. Do not mix refs
+and IDs within one selection type or infer that required sources were selected.
+Copy `apply_preconditions` unchanged. Select additional facts from `candidates`
+and additional sources only from the top-level `source_events` entries with
+`selection_allowed=true`. Include each selected candidate's
+`required_source_event_ids`. The target's linked source cleanup is already
+included: do not add `target.source_event_ids` or `target.affected_sources` to
+`selected_source_event_ids`. Report the returned deletion coverage and any
+retained records; committed status alone does not prove complete erasure.
+
+Review advisory candidates for paraphrases and formatted quotations of the
+requested information, not just exact matches. Review each eligible source
+independently: deferred captures and sources with no derived facts still retain
+their text. Required candidate sources are only a minimum dependency set.
+Select relevant source-only captures too, preserving unrelated information and
+the user's scope. Shared sources require selecting all their derived facts.
+Zero retained exact copies does not establish complete deletion. The
+automatic-extraction review queue is separate from forget review.
+
 ## Recall workflow
 
 At task start, ask: what durable repo memory would reduce re-explaining or repeated mistakes here?

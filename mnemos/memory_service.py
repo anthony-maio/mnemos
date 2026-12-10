@@ -928,12 +928,12 @@ class LocalMemoryService:
             )
         rendered = "".join(render_context_chunk(chunk) for chunk in chunks)
         reviewing_capture = request.view == "captured_evidence"
-        return {
+        result = {
             "schema_version": 1,
             "profile": request.profile or self.engine.config.retrieval.profile,
             **(
                 {"status": "degraded", "degraded": True, "retrieval": chunks.diagnostics}
-                if isinstance(chunks, RetrievedChunks)
+                if isinstance(chunks, RetrievedChunks) and chunks.diagnostics
                 else {}
             ),
             "view": request.view,
@@ -943,7 +943,13 @@ class LocalMemoryService:
             "evidence_context": rendered if reviewing_capture else "",
             "token_count_method": "utf8_bytes_upper_bound",
             "context_token_upper_bound": len(rendered.encode("utf-8")),
+            **(chunks.context_budget if isinstance(chunks, RetrievedChunks) else {}),
         }
+        if request.response_format == "compact":
+            from .retrieval_response import compact_retrieval_response
+
+            return compact_retrieval_response(result)
+        return result
 
     async def dispatch(self, operation: str, payload: dict[str, Any]) -> dict[str, Any]:
         if operation == "resolve_review":

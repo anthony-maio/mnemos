@@ -1,6 +1,33 @@
 # Changelog
 
-## Unreleased
+## Unreleased improvements -- 2026-11-06
+
+- Forget-review guidance now covers advisory paraphrases and eligible source captures with no derived facts, including deferred captures. Required candidate sources are only a minimum dependency set. Extraction-review tools identify their separate purpose; selection and deletion protections are unchanged.
+- Native Claude validation now explicitly denies installed tools outside each phase and requires the advertised startup catalog to match the phase allowlist. One six-phase native attempt passed on product `6d0e5ba6`; earlier failed attempts retain their results.
+- Large MCP forget previews now return lossless pages capped at 12,000 bytes including the native JSON string wrapper. Digest-bound short fact/source references reduce ID transcription errors; existing storage deletion guards still apply. Claude v5 passed complete reviewed deletion and restart/replay checks on its named wheel.
+- Related-forget descriptions now distinguish additional selectable source events from the target-linked cleanup already included in deletion. MCP parameter schemas and operating guidance identify the eligible preview fields. Preview and deletion checks are unchanged.
+
+- Graph writes now check source existence inside the write transaction. Neighbor replacement uses a savepoint so failures restore prior edges and preserve caller transactions. Regression coverage includes independent processes sharing SQLite.
+- Python integrations can provide an identified host tokenizer for complete-context packing. Invalid counters fall back to the UTF-8 byte bound; native host adapters still use that fallback. Oversized facts are skipped whole, and changed revisions are omitted before returning context.
+- Added a development-only answer-support checker with retained source evidence, scope and revision checks, separate failure accounting, and prospective model comparisons. The larger local model improved development abstention, but temporal false support and operational failures remain. The checker stays outside production retrieval pending fresh evaluation.
+- Added an experimental temporal support option with a caller-supplied reference date and scoped comparison evidence. Changes to any comparison dependency invalidate the result. Candidate calls now count repeated state against the total request-byte budget. Focused checks pass, but the paired development comparison did not improve abstention; the option remains experimental.
+- Added an optional `checked_v4` support protocol with separate typed decisions for the requested value, own source evidence and supported comparison conflicts. Every component must meet the configured threshold. It retains the explicit date, scoped dependency checks and operational-failure accounting; model quality has not been evaluated, and production retrieval is unchanged.
+- MCP tool descriptions and operating guidance now distinguish the job ID returned by store/correction from consolidation's aggregate maintenance response. Verify the original job's completed status before reporting success. This changes guidance, not job processing behavior.
+- Experimental module switches now default to off. Choosing a model provider does not enable automatic extraction, reconsolidation, state scoring or graph retrieval. Explicit module settings remain honored; omitted flags take the new defaults. No user configuration is rewritten.
+- The embedded Python API now honors disabled ingestion and consolidation switches. Explicit remember calls remain available. Starter SQLite explicitly disables experiments when selected; ordinary setup edits preserve existing module settings.
+- Research examples and comparison helpers opt in explicitly. Historical evaluation records remain unchanged. These changes have not been published or installed in a live host profile.
+
+## Unreleased 0.7.0b1 candidate -- 2026-10-26
+
+Development candidate from the functional local memory branch. The stable default remains 0.6.0. The existing release benchmark fails, so this candidate is not published to PyPI. Automatic extraction and biomimetic ranking have not established a quality advantage.
+
+- Recovered four later evaluation and classification files from their hash-verified source bundle. Original branches and frozen results remain preserved.
+- Unified legacy CLI/MCP embedding helpers and generated profiles with the canonical FastEmbed defaults. Explicit model choices remain intact. All MCP extras require the compatible 1.x SDK.
+- Added a real FastEmbed example that stores an explicit fact, restarts the service, recalls and inspects the same fact through CLI and MCP, and checks another project's isolation without a hosted LLM.
+- Added installed-wheel verification and limited source distributions to runtime files and the example, excluding historical validation captures.
+- Recorded the latest synthetic correction/forget recovery and the unresolved abstention failure. No thresholds were changed and no new model-quality improvement is claimed.
+
+### Previously unpublished branch work included in this preview
 
 - `mnemos_capture` and the Hermes built-in memory-write mirror now default the event role to `assistant`, so evidence a model files on its own is stored as the model's report rather than as a user statement; `mnemos_store` keeps its `user` default for explicit remember requests. The role is part of the mirrored event's identity, so a Hermes memory write already mirrored under `user` is mirrored once more, as a new event, after upgrading.
 
@@ -28,9 +55,11 @@
 - Added project enable/pause and fact inspection/correction/forget in the UI, input-specific provider probing, consistent backup/restore, resumable offline reindex, and authenticated service-stop.
 - Added schema-migration backups, FULL SQLite synchronization, atomic fact/vector writes, and explicit embedding identity checks.
 - Added real-model evaluation and 10,000-fact performance harnesses. Passing mechanism tests does not establish a biomimetic quality advantage; negative measurements remain part of the record.
-- These changes are unreleased. See docs/validation/2026-09-16/progress.md for observed validation and open acceptance gates.
+- See docs/validation/2026-09-16/progress.md for historical observations and docs/validation/2026-10-26/recovery-and-evaluation.md for the current evaluation assessment. Native host, performance, quality, and pilot acceptance remain open.
 
-## 0.7.0 -- 2026-04-21
+## Earlier 0.7.0 development notes -- 2026-04-21
+
+These notes describe an unpublished development state, not a separate stable release. Later branch changes above supersede its behavior where noted.
 
 Closes the auto-memory loop in Claude Code: retrieval is now deterministic and invisible to the model, not dependent on the model choosing to prime itself.
 

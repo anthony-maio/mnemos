@@ -7,6 +7,7 @@ protocol, queue exit, and provider bindings before executing a phase.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 import hashlib
 import json
@@ -236,6 +237,65 @@ def _codex_user_messages(home: Path) -> list[Any]:
     return messages
 
 
+def _codex_exec_user_messages(home: Path) -> list[Any]:
+    """Read current host provenance without counting injected context as a user turn."""
+    legacy = _codex_user_messages(home)
+    submitted: list[str] = []
+    modern = False
+    unclassified = False
+    for path in sorted((home / "sessions").rglob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            payload = record.get("payload", {})
+            if (
+                record.get("type") != "response_item"
+                or payload.get("type") != "message"
+                or payload.get("role") != "user"
+            ):
+                continue
+            meta = payload.get("internal_chat_message_metadata_passthrough", {})
+            kinds, details = meta.get("content_item_kinds"), meta.get("content_item_metadata")
+            content = payload.get("content")
+            if kinds is None and details is None:
+                unclassified = True
+                continue
+            modern = True
+            if (
+                not isinstance(content, list)
+                or not isinstance(kinds, list)
+                or not isinstance(details, list)
+                or len(content) != len(kinds)
+                or len(content) != len(details)
+            ):
+                raise ValueError("Codex user content provenance is incomplete")
+            text: list[str] = []
+            for item, kind, detail in zip(content, kinds, details):
+                source = detail.get("provenance", {}) if isinstance(detail, dict) else {}
+                expected = {
+                    "user.text": "user",
+                    "agents_md.instructions": "agents_md",
+                    "environments.environment_context": "harness",
+                }
+                if (
+                    kind not in expected
+                    or source.get("type") != expected[kind]
+                    or item.get("type") != "input_text"
+                    or not isinstance(item.get("text"), str)
+                ):
+                    raise ValueError("Codex user content provenance is ambiguous")
+                if kind == "user.text":
+                    text.append(item["text"])
+            if text:
+                submitted.append("".join(text))
+    if modern:
+        if unclassified or (legacy and legacy != submitted):
+            raise ValueError("Codex user content provenance disagrees across records")
+        return submitted
+    return legacy
+
+
 def _cleanup_phase(
     directory: Path,
     result: dict[str, Any],
@@ -446,6 +506,201 @@ def run_codex_phase(
     return result
 
 
+def run_codex_exec_phase(
+    config: PhaseEnvironment,
+    *,
+    phase: str,
+    prompt: str,
+    executable: Path,
+    auth_source: Path,
+    model: str,
+    allowed_tools: set[str],
+) -> dict[str, Any]:
+    """One noninteractive native turn; preserve session evidence and clean auth."""
+    if not allowed_tools or not allowed_tools <= MCP_TOOLS:
+        raise ValueError("Codex explicit phase requires a known tool allowlist")
+    if re.fullmatch(r"[A-Za-z0-9._-]{1,128}", model) is None:
+        raise ValueError("Codex explicit phase requires a pinned model")
+    if auth_source.name != "auth.json":
+        raise ValueError("Codex authentication must use the auth.json filename")
+    directory = _phase_root(config, phase)
+    disabled = (
+        "shell_tool",
+        "shell_snapshot",
+        "unified_exec",
+        "apps",
+        "multi_agent",
+        "multi_agent_v2",
+        "memories",
+        "goals",
+        "plugins",
+        "remote_plugin",
+        "browser_use",
+        "browser_use_external",
+        "computer_use",
+        "image_generation",
+        "artifact",
+        "workspace_dependencies",
+        "skill_search",
+        "hooks",
+    )
+    command = [
+        str(executable),
+        "--ask-for-approval",
+        "never",
+        "--enable",
+        "code_mode_host",
+        *(value for feature in disabled for value in ("--disable", feature)),
+        "-c",
+        'web_search="disabled"',
+        "-c",
+        'cli_auth_credentials_store="file"',
+        "-c",
+        'model_reasoning_effort="high"',
+        "-c",
+        "mcp_servers.mnemos.enabled_tools=" + json.dumps(sorted(allowed_tools)),
+        "-c",
+        'mcp_servers.mnemos.default_tools_approval_mode="prompt"',
+        *(
+            value
+            for tool in sorted(allowed_tools)
+            for value in ("-c", f'mcp_servers.mnemos.tools.{tool}.approval_mode="approve"')
+        ),
+        "exec",
+        "--sandbox",
+        "read-only",
+        "--cd",
+        str(config.project),
+        "--json",
+        "--color",
+        "never",
+        "--model",
+        model,
+        prompt,
+    ]
+    result: dict[str, Any] = {
+        "host": "codex-exec",
+        "phase": phase,
+        "status": "running",
+        "command": command[:-1] + ["<synthetic phase prompt>"],
+        "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+        "max_seconds": 180,
+        "requested_model": model,
+        "reasoning_effort": "high",
+        "disabled_features": list(disabled),
+        "allowed_tools": sorted(allowed_tools),
+    }
+    auth = None
+    process = None
+    started = time.monotonic()
+    try:
+        codex_home, env = _prepare_codex(config, directory, phase)
+        result["home"] = str(codex_home)
+        trace_root = directory / "rollout-trace"
+        trace_root.mkdir()
+        _private(trace_root)
+        env["CODEX_ROLLOUT_TRACE_ROOT"] = str(trace_root.resolve())
+        env["PATH"] = str(executable.parent) + os.pathsep + env.get("PATH", "")
+        result["rollout_trace_root"] = str(trace_root.resolve())
+        auth = _auth_copy(auth_source, codex_home, config.root)
+        with (
+            (directory / "stdout.jsonl").open("wb") as stdout,
+            (directory / "stderr.txt").open("wb") as stderr,
+        ):
+            process = subprocess.Popen(
+                command,
+                cwd=config.project,
+                env=env,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                stdout=stdout,
+                stderr=stderr,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            result["pid"] = process.pid
+            _save_result(directory, result)
+            try:
+                process.wait(timeout=180)
+                result["timed_out"] = False
+            except subprocess.TimeoutExpired:
+                result["timed_out"] = True
+                terminate_owned_process(process)
+        result["returncode"] = process.returncode
+        if process.returncode != 0 or result["timed_out"]:
+            raise ValueError("Codex explicit native process failed")
+        rows = [
+            json.loads(line)
+            for line in (directory / "stdout.jsonl").read_bytes().splitlines()
+            if line.strip()
+        ]
+        starts = [row for row in rows if row.get("type") == "thread.started"]
+        terminal = [row for row in rows if row.get("type") == "turn.completed"]
+        if (
+            len(starts) != 1
+            or not isinstance(starts[0].get("thread_id"), str)
+            or not starts[0]["thread_id"]
+            or len(terminal) != 1
+            or rows[-1].get("type") != "turn.completed"
+            or any(row.get("type") in {"error", "turn.failed"} for row in rows)
+            or not any(
+                row.get("type") == "item.completed"
+                and row.get("item", {}).get("type") == "agent_message"
+                and isinstance(row["item"].get("text"), str)
+                and row["item"]["text"].strip()
+                for row in rows
+            )
+        ):
+            raise ValueError("Codex explicit stream lacks a successful final turn")
+        result["session_id"] = starts[0]["thread_id"]
+        sessions = list((codex_home / "sessions").rglob("*.jsonl"))
+        if len(sessions) != 1:
+            raise ValueError("Codex explicit phase requires one retained native session")
+        session_rows = [
+            json.loads(line) for line in sessions[0].read_bytes().splitlines() if line.strip()
+        ]
+        identities = [
+            row.get("payload", {}).get("id")
+            for row in session_rows
+            if row.get("type") == "session_meta"
+        ]
+        if identities != [result["session_id"]]:
+            raise ValueError("Codex explicit stream and retained session differ")
+        result["session_file"] = str(sessions[0])
+        result["session_sha256"] = hashlib.sha256(sessions[0].read_bytes()).hexdigest()
+        observed = _codex_observed_models(codex_home)
+        result["observed_models"] = observed
+        result["model_verified"] = bool(observed) and all(item == model for item in observed)
+        messages = _codex_exec_user_messages(codex_home)
+        result["user_prompt_verified"] = messages == [prompt]
+        if not result["model_verified"] or not result["user_prompt_verified"]:
+            raise ValueError("Codex explicit model or prompt observation differs")
+        result["reported_usage"] = terminal[0].get("usage")
+        result["status"] = "completed"
+    except BaseException as exc:
+        result.update(status="failed", exception_type=type(exc).__name__)
+        raise
+    finally:
+        _cleanup_phase(directory, result, process, auth, started)
+    return result
+
+
+def _claude_tool_catalog() -> frozenset[str]:
+    """Read installed tool names without entering a service/client lifespan."""
+    from mnemos.mcp_server import _create_service_mcp_server
+
+    names = [tool.name for tool in asyncio.run(_create_service_mcp_server().list_tools())]
+    if (
+        not names
+        or any(
+            not isinstance(name, str) or not re.fullmatch(r"mnemos_[a-z0-9_]+", name)
+            for name in names
+        )
+        or len(set(names)) != len(names)
+    ):
+        raise ValueError("Installed Mnemos tool catalog is malformed")
+    return frozenset(CLAUDE_PREFIX + name for name in names)
+
+
 def run_claude_phase(
     config: PhaseEnvironment,
     *,
@@ -466,6 +721,10 @@ def run_claude_phase(
         or any(name not in {CLAUDE_PREFIX + tool for tool in MCP_TOOLS} for name in allowed_tools)
     ):
         raise ValueError("Only named Mnemos tools may be enabled")
+    catalog = _claude_tool_catalog()
+    if not set(allowed_tools) <= catalog:
+        raise ValueError("A required phase tool is absent from the installed catalog")
+    disallowed_tools = sorted(catalog - set(allowed_tools))
     directory = _phase_root(config, phase)
     home = directory / "claude-home"
     home.mkdir()
@@ -500,6 +759,7 @@ def run_claude_phase(
         "",
         "--allowed-tools",
         ",".join(allowed_tools),
+        *(["--disallowed-tools", ",".join(disallowed_tools)] if disallowed_tools else []),
         "--disable-slash-commands",
         "--permission-mode",
         "default",
@@ -522,6 +782,8 @@ def run_claude_phase(
         "command": command[:-1] + ["<synthetic phase prompt>"],
         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
         "allowed_tools": allowed_tools,
+        "catalog_tools": sorted(catalog),
+        "disallowed_tools": disallowed_tools,
         "max_seconds": max_seconds,
         "max_budget_usd": max_budget_usd,
     }
@@ -542,7 +804,10 @@ def run_claude_phase(
                 stdout=stdout,
                 stderr=stderr,
                 shell=False,
-                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+                creationflags=(
+                    getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                ),
             )
             result["pid"] = process.pid
             _save_result(directory, result)
