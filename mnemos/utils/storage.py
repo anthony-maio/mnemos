@@ -1967,7 +1967,10 @@ class SQLiteStore(MemoryStore):
     def _parse_dt(value: str | None) -> datetime | None:
         if value in (None, ""):
             return None
-        dt = datetime.fromisoformat(str(value))
+        timestamp = str(value)
+        if timestamp.endswith("Z"):
+            timestamp = timestamp[:-1] + "+00:00"
+        dt = datetime.fromisoformat(timestamp)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         return dt
