@@ -100,3 +100,34 @@ def test_indexed_lookup_keeps_caller_transaction_and_equal_time_order(tmp_path):
         assert_bounded_lookup(store)
     finally:
         store.close()
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        ("2026-11-06T00:00:00Z", "2026-11-06T00:00:00+00:00"),
+        ("2026-11-06T01:02:03.456789Z", "2026-11-06T01:02:03.456789+00:00"),
+        ("2026-11-06T01:02:03+00:00", "2026-11-06T01:02:03+00:00"),
+        ("2026-11-06T01:02:03+05:30", "2026-11-06T01:02:03+05:30"),
+        ("2026-11-06T01:02:03-04:00", "2026-11-06T01:02:03-04:00"),
+        ("2026-11-06T01:02:03", "2026-11-06T01:02:03+00:00"),
+    ],
+)
+def test_evidence_lookup_preserves_timestamp_value_and_storage(tmp_path, stored, expected):
+    store = SQLiteStore(str(tmp_path / "timestamps.sqlite"))
+    try:
+        store.store(MemoryChunk(id="fact", content="retained fact"))
+        store._conn.execute(
+            "INSERT INTO fact_evidence(evidence_id,fact_id,excerpt,created_at) VALUES (?,?,?,?)",
+            ("evidence", "fact", "retained evidence", stored),
+        )
+        store._conn.commit()
+
+        (evidence,) = store.list_fact_evidence("fact")
+
+        assert evidence.created_at.isoformat() == expected
+        assert store._conn.execute(
+            "SELECT created_at FROM fact_evidence WHERE evidence_id=?", ("evidence",)
+        ).fetchone() == (stored,)
+    finally:
+        store.close()
