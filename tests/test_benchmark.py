@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import mnemos.types as types_module
@@ -205,6 +206,10 @@ def test_run_retrieval_benchmark_memory_backend() -> None:
     assert "recall_at_k" in result
     assert "mrr" in result
     assert "latency_p95_ms" in result
+    assert len(result["query_latencies_ms"]) == result["query_count"]
+    assert result["latency_p95_ms"] == pytest.approx(
+        float(np.percentile(result["query_latencies_ms"], 95))
+    )
 
 
 def test_run_retrieval_benchmark_engine_mode() -> None:

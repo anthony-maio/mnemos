@@ -83,6 +83,10 @@ Closes the auto-memory loop in Claude Code: retrieval is now deterministic and i
 - retrieval now queues durable reconsolidation jobs and later consolidation updates the same chunk in place with revision history
 - repaired SQLite stores now persist typed `SEMANTIC_SIMILAR` edges, and the runtime can infer the correct simple-embedder dimension from an existing SQLite vector store during CLI and MCP startup
 
+- Make graph-neighbor replacement atomic. A failed insert restores the previous
+  edges, and success or failure preserves any caller-owned transaction. The
+  missing-source guard from PR #5 remains in place while the write lock is held.
+
 ## 0.6.0 — 2026-03-31
 
 Beta update focused on making SQLite the only shipped persistence path and exposing recall-gated plasticity on the live runtime.

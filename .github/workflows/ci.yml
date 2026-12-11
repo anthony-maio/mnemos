@@ -5,7 +5,7 @@ on:
   push:
     branches: [master, fix/mnemos-delivery-20261026]
   pull_request:
-    branches: [master]
+    # Validate stacked changes against their prerequisite branch too.
 
 env:
   MNEMOS_AUTO_START: "0"
