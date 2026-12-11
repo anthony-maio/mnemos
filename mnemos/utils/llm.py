@@ -17,14 +17,62 @@ from __future__ import annotations
 
 import json
 import logging
+import math
+import os
 import re
+import ssl
+import threading
 from abc import ABC, abstractmethod
-from typing import Any
+from collections.abc import Callable, Mapping
+from typing import Any, Literal, cast
 
 import httpx
 
 from ..observability import log_event
-from .reliability import MnemosConfigurationError, RetryPolicy, call_with_async_retry
+from .reliability import (
+    MnemosConfigurationError,
+    MnemosExternalServiceError,
+    RetryPolicy,
+    call_with_async_retry,
+)
+
+
+def validate_ollama_sampling(options: object) -> dict[str, int | float]:
+    """Copy supported sampling controls; never forward resource or routing options."""
+    if options is None:
+        return {}
+    if not isinstance(options, Mapping):
+        raise ValueError("Ollama sampling options must be a mapping")
+    allowed = {
+        "seed",
+        "top_k",
+        "top_p",
+        "min_p",
+        "repeat_penalty",
+        "presence_penalty",
+        "frequency_penalty",
+    }
+    result: dict[str, int | float] = {}
+    for name, value in options.items():
+        if name not in allowed or type(value) not in (int, float):
+            raise ValueError("Unknown or non-numeric Ollama sampling option")
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+        valid = finite
+        if name in {"seed", "top_k"}:
+            valid = (
+                valid and type(value) is int and (-1 if name == "seed" else 0) <= value <= 2**31 - 1
+            )
+        elif name in {"top_p", "min_p"}:
+            valid = valid and 0 <= value <= 1
+        elif name == "repeat_penalty":
+            valid = valid and value >= 0
+        if not valid:
+            raise ValueError("Invalid Ollama sampling option value")
+        result[name] = value
+    return result
 
 
 def _provider_name_from_base_url(base_url: str) -> str:
@@ -34,6 +82,13 @@ def _provider_name_from_base_url(base_url: str) -> str:
     if "openclaw" in lower:
         return "openclaw"
     return "openai"
+
+
+def _request_model(default: str, options: dict[str, Any]) -> str:
+    model = options.get("model", default)
+    if not isinstance(model, str) or not model.strip():
+        raise MnemosConfigurationError("A nonempty model name is required")
+    return model.strip()
 
 
 class LLMProvider(ABC):
@@ -47,6 +102,12 @@ class LLMProvider(ABC):
     Both methods are async to support concurrent background processing
     (e.g., SleepDaemon consolidation running while main processing continues).
     """
+
+    # Providers that can enforce a response schema override this capability.
+    # Callers keep prompt-only behavior for providers that do not advertise it.
+    supports_structured_output = False
+    # An explicit selection must never disappear in a provider's **kwargs.
+    supports_model_override = False
 
     @abstractmethod
     async def predict(self, prompt: str, **kwargs: Any) -> str:
@@ -167,6 +228,40 @@ class MockLLMProvider(LLMProvider):
         return {label: weight for label in labels}
 
 
+class UnavailableLLMProvider(LLMProvider):
+    """An honest provider for a runtime without a configured local model.
+
+    The engine can still capture an episode and keep existing recall available
+    while cognitive enrichment waits for setup.  This provider deliberately
+    raises instead of returning placeholder text, so a missing model can never
+    manufacture a user preference or durable fact.
+    """
+
+    def __init__(self, reason: str = "No real LLM provider is configured") -> None:
+        self.reason = reason
+
+    async def predict(self, prompt: str, **kwargs: Any) -> str:
+        _ = prompt, kwargs
+        raise MnemosConfigurationError(self.reason)
+
+    async def classify(self, prompt: str, labels: list[str]) -> dict[str, float]:
+        _ = prompt, labels
+        raise MnemosConfigurationError(self.reason)
+
+
+_OLLAMA_THINK_LEVELS = frozenset({"low", "medium", "high", "max"})
+
+
+def _validate_ollama_think(
+    value: Any,
+) -> bool | Literal["low", "medium", "high", "max"] | None:
+    if value is None or type(value) is bool:
+        return value
+    if isinstance(value, str) and value in _OLLAMA_THINK_LEVELS:
+        return cast(Literal["low", "medium", "high", "max"], value)
+    raise ValueError("think must be a boolean or one of low, medium, high, max")
+
+
 class OllamaProvider(LLMProvider):
     """
     LLM provider using a locally-running Ollama server.
@@ -183,25 +278,64 @@ class OllamaProvider(LLMProvider):
         timeout: HTTP request timeout in seconds.
         temperature: Sampling temperature (0.0 = deterministic, 1.0 = creative).
         max_tokens: Maximum tokens to generate per response.
+        think: Optional Ollama reasoning mode. ``None`` leaves the model default
+            unchanged; booleans and documented reasoning levels are supported.
+        force_chat: Use the chat route even without structured reasoning.
+            False preserves automatic route selection.
+        sampling_options: Optional seed, top_k, top_p, min_p, repeat_penalty,
+            presence_penalty and frequency_penalty. A per-call mapping replaces
+            this mapping; explicit None clears it. Omitted controls keep Ollama defaults.
     """
+
+    supports_structured_output = True
+    supports_model_override = True
 
     def __init__(
         self,
         model: str = "llama3",
         base_url: str = "http://localhost:11434",
-        timeout: float = 30.0,
+        timeout: float = 120.0,
         temperature: float = 0.1,
-        max_tokens: int = 512,
+        max_tokens: int = 4096,
+        response_observer: Callable[[dict[str, Any]], None] | None = None,
+        *,
+        think: bool | Literal["low", "medium", "high", "max"] | None = None,
+        force_chat: bool = False,
+        sampling_options: Mapping[str, int | float] | None = None,
     ) -> None:
+        if type(force_chat) is not bool:
+            raise ValueError("force_chat must be a boolean")
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.think = _validate_ollama_think(think)
+        self.force_chat = force_chat
+        self.sampling_options = validate_ollama_sampling(sampling_options)
+        self.response_observer = response_observer
+        self._default_trust_context: ssl.SSLContext | None = None
+        self._trust_context_lock = threading.Lock()
+
+    def _tls_verification(self) -> ssl.SSLContext | bool:
+        """Reuse default CA loading without retaining an event-loop-bound client.
+
+        Custom trust overrides still use HTTPX's per-request loading, including
+        changes to a certificate file at the same path. The default CA context
+        lasts for this provider's lifetime, as it would with a persistent client.
+        """
+        if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+            return True
+        with self._trust_context_lock:
+            if self._default_trust_context is None:
+                # Cache only the default bundle, never a transient environment
+                # override. AsyncClient itself keeps trust_env's default True.
+                self._default_trust_context = httpx.create_ssl_context(verify=True, trust_env=False)
+            return self._default_trust_context
 
     async def predict(self, prompt: str, **kwargs: Any) -> str:
         """
-        Generate a completion using Ollama's /api/generate endpoint.
+        Generate a completion, using chat for explicitly enabled structured reasoning.
 
         Args:
             prompt: Input prompt string.
@@ -213,32 +347,75 @@ class OllamaProvider(LLMProvider):
         Raises:
             httpx.HTTPStatusError: If Ollama returns an error status.
             httpx.ConnectError: If Ollama is not running.
+            MnemosExternalServiceError: If Ollama does not return a final text response.
         """
         temperature = kwargs.get("temperature", self.temperature)
         max_tokens = kwargs.get("max_tokens", self.max_tokens)
+        sampling = validate_ollama_sampling(kwargs.get("sampling_options", self.sampling_options))
+        think = _validate_ollama_think(kwargs.get("think", self.think))
+        force_chat = kwargs.get("force_chat", self.force_chat)
+        if type(force_chat) is not bool:
+            raise ValueError("force_chat must be a boolean")
+        response_format = kwargs.get("format")
+        # On reasoning models, generate can constrain the reasoning channel
+        # itself and terminate without a final answer. Chat keeps the final
+        # structured response separate. Preserve the existing route when
+        # reasoning is disabled or left to the model's unspecified default.
+        use_chat = force_chat or (
+            response_format is not None and think is not None and think is not False
+        )
 
         payload = {
-            "model": self.model,
-            "prompt": prompt,
+            "model": _request_model(self.model, kwargs),
             "stream": False,
             "options": {
                 "temperature": temperature,
                 "num_predict": max_tokens,
+                **sampling,
             },
         }
+        if use_chat:
+            payload["messages"] = [{"role": "user", "content": prompt}]
+        else:
+            payload["prompt"] = prompt
+        if response_format is not None:
+            payload["format"] = response_format
+        if think is not None:
+            payload["think"] = think
 
         async def _request() -> str:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(
+                timeout=self.timeout, verify=self._tls_verification()
+            ) as client:
                 response = await client.post(
-                    f"{self.base_url}/api/generate",
+                    f"{self.base_url}/api/{'chat' if use_chat else 'generate'}",
                     json=payload,
                 )
                 response.raise_for_status()
                 data = response.json()
-                text = data.get("response", "")
+                if not isinstance(data, dict):
+                    raise MnemosExternalServiceError("Ollama returned a non-object response")
+                if self.response_observer is not None:
+                    try:
+                        self.response_observer(data)
+                    except Exception:
+                        log_event(
+                            "mnemos.provider_observer_failure",
+                            level=logging.WARNING,
+                            provider="ollama",
+                            operation="predict_observer",
+                        )
+                if use_chat:
+                    message = data.get("message")
+                    text = message.get("content") if isinstance(message, dict) else None
+                else:
+                    text = data.get("response")
                 if not isinstance(text, str):
-                    text = str(text)
-                return text.strip()
+                    raise MnemosExternalServiceError("Ollama returned a non-string final response")
+                final = text.strip()
+                if not final:
+                    raise MnemosExternalServiceError("Ollama returned an empty final response")
+                return final
 
         try:
             return await call_with_async_retry(
@@ -253,7 +430,7 @@ class OllamaProvider(LLMProvider):
                 level=logging.ERROR,
                 provider="ollama",
                 operation="predict",
-                error=str(exc),
+                error_type=type(exc).__name__,
             )
             raise
 
@@ -315,6 +492,8 @@ class OpenAIProvider(LLMProvider):
         max_tokens: Maximum tokens per response.
         system_prompt: Optional system prompt prepended to all requests.
     """
+
+    supports_model_override = True
 
     def __init__(
         self,
@@ -401,7 +580,7 @@ class OpenAIProvider(LLMProvider):
         """
         temperature = kwargs.get("temperature", self.temperature)
         max_tokens = kwargs.get("max_tokens", self.max_tokens)
-        model = kwargs.get("model", self.model)
+        model = _request_model(self.model, kwargs)
 
         payload: dict[str, Any] = {
             "model": model,
@@ -442,7 +621,7 @@ class OpenAIProvider(LLMProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="predict",
-                error=str(error),
+                error_type=type(error).__name__,
             )
             raise error
         except Exception as exc:
@@ -451,7 +630,7 @@ class OpenAIProvider(LLMProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="predict",
-                error=str(exc),
+                error_type=type(exc).__name__,
             )
             raise
 

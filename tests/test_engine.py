@@ -31,6 +31,10 @@ from mnemos.utils.embeddings import SimpleEmbeddingProvider
 from mnemos.utils.llm import MockLLMProvider
 from mnemos.utils.storage import InMemoryStore, SQLiteStore
 
+EXPERIMENT_MODULES = dict(
+    surprisal=True, mutable_rag=True, affective=True, sleep=True, spreading=True
+)
+
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 
@@ -38,6 +42,7 @@ from mnemos.utils.storage import InMemoryStore, SQLiteStore
 def engine():
     """A fully configured MnemosEngine with all-local providers."""
     config = MnemosConfig(
+        modules=EXPERIMENT_MODULES,
         surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
         sleep=SleepConfig(
             min_episodes_before_consolidation=3,
@@ -56,6 +61,7 @@ def engine():
 def strict_engine():
     """Engine with strict surprisal gate (threshold=0.99 — almost nothing stored)."""
     config = MnemosConfig(
+        modules=EXPERIMENT_MODULES,
         surprisal=SurprisalConfig(threshold=0.99, min_content_length=5),
     )
     return MnemosEngine(
@@ -267,6 +273,7 @@ class TestEngineRetrieve:
         store = CountingInMemoryStore()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -276,6 +283,7 @@ class TestEngineRetrieve:
 
         await engine.process(make_interaction("Python services deploy with uv and Docker"))
         await engine.process(make_interaction("PostgreSQL backs the production app"))
+        store.retrieve_calls = 0  # Measure recall separately from incremental graph construction.
 
         results = await engine.retrieve("python deploy tooling", top_k=2, reconsolidate=False)
 
@@ -300,6 +308,8 @@ class TestEngineScopedMemory:
     @pytest.mark.asyncio
     async def test_retrieve_filters_by_scope_id_and_allowed_scopes(self, engine):
         """retrieve() should isolate project scope while allowing selected global memory."""
+        # This test covers authorization independently of relevance ranking.
+        engine.config.retrieval.relevance_floor = 0
         await engine.process(
             make_interaction("alpha project uses terraform"),
             scope="project",
@@ -365,6 +375,7 @@ class TestEngineScopedMemory:
         )
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 sleep=SleepConfig(
                     min_episodes_before_consolidation=1,
@@ -433,6 +444,7 @@ class TestEngineGovernance:
     @pytest.mark.asyncio
     async def test_capture_mode_hooks_only_blocks_manual_process(self) -> None:
         config = MnemosConfig(
+            modules=EXPERIMENT_MODULES,
             surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             governance=MemoryGovernanceConfig(capture_mode="hooks_only"),
         )
@@ -458,6 +470,7 @@ class TestEngineGovernance:
     @pytest.mark.asyncio
     async def test_max_chunks_per_scope_cap_prunes_oldest(self) -> None:
         config = MnemosConfig(
+            modules=EXPERIMENT_MODULES,
             surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             governance=MemoryGovernanceConfig(max_chunks_per_scope=2),
         )
@@ -483,6 +496,7 @@ class TestEngineGovernance:
     @pytest.mark.asyncio
     async def test_retention_ttl_prunes_old_chunks(self) -> None:
         config = MnemosConfig(
+            modules=EXPERIMENT_MODULES,
             surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             governance=MemoryGovernanceConfig(retention_ttl_days=1),
         )
@@ -694,6 +708,7 @@ class TestEngineRetrievePersistence:
 
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -739,6 +754,7 @@ class TestEngineRetrievePersistence:
         store = InMemoryStore()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -775,30 +791,33 @@ class TestEngineRetrievePersistence:
 
     @pytest.mark.asyncio
     async def test_retrieve_uses_backend_managed_touch_increment(self) -> None:
-        """retrieve() should let the store apply its own increment semantics."""
+        """retrieve() should let the store persist retrieval maintenance in one backend call."""
 
         class RecordingStore(InMemoryStore):
             def __init__(self) -> None:
                 super().__init__()
-                self.touch_access_count_args: list[int | None] = []
+                self.mark_retrieved_calls: list[tuple[str, bool, bool]] = []
 
-            def touch(
+            def mark_retrieved(
                 self,
                 chunk_id: str,
                 *,
-                access_count: int | None = None,
-                updated_at: datetime | None = None,
+                retrieved_at: datetime | None = None,
+                reconsolidation_due_at: datetime | None = None,
             ) -> bool:
-                self.touch_access_count_args.append(access_count)
-                return super().touch(
+                self.mark_retrieved_calls.append(
+                    (chunk_id, retrieved_at is not None, reconsolidation_due_at is not None)
+                )
+                return super().mark_retrieved(
                     chunk_id,
-                    access_count=access_count,
-                    updated_at=updated_at,
+                    retrieved_at=retrieved_at,
+                    reconsolidation_due_at=reconsolidation_due_at,
                 )
 
         store = RecordingStore()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -822,7 +841,8 @@ class TestEngineRetrievePersistence:
         )
 
         assert len(results) == 1
-        assert store.touch_access_count_args == [None]
+        assert store.mark_retrieved_calls == [(results[0].id, True, False)]
+        assert store.list_reconsolidation_jobs() == []
 
     @pytest.mark.asyncio
     async def test_retrieve_top_one_skips_spreading_activation(self) -> None:
@@ -830,6 +850,7 @@ class TestEngineRetrievePersistence:
         store = InMemoryStore()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -869,6 +890,7 @@ class TestEngineRetrievePersistence:
         store = InMemoryStore()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
             ),
             llm=MockLLMProvider(),
@@ -959,6 +981,7 @@ class TestEnginePersistence:
 
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 spreading=SpreadingConfig(startup_auto_connect=False),
             ),
@@ -979,6 +1002,7 @@ class TestEnginePersistence:
         """A restarted engine should rebuild spreading graph nodes from persisted chunks."""
         db_path = tmp_path / "mnemos_persist.db"
         config = MnemosConfig(
+            modules=EXPERIMENT_MODULES,
             surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
         )
 
@@ -1012,6 +1036,7 @@ class TestEnginePersistence:
         """Processing should not create graph edges across unrelated project scopes."""
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=EXPERIMENT_MODULES,
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 spreading=SpreadingConfig(
                     auto_connect_threshold=0.0,

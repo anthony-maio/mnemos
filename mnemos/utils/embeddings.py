@@ -24,7 +24,8 @@ import re
 import threading
 from abc import ABC, abstractmethod
 from collections import Counter
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Literal, cast
 
 import httpx
 import numpy as np
@@ -37,6 +38,9 @@ from .reliability import (
     call_with_retry,
     is_retryable_http_exception,
 )
+
+EmbeddingRole = Literal["query", "document", "symmetric"]
+_EMBEDDING_ROLES = frozenset({"query", "document", "symmetric"})
 
 
 class EmbeddingProvider(ABC):
@@ -82,6 +86,38 @@ class EmbeddingProvider(ABC):
         """
         ...
 
+    def embed_query(self, text: str) -> list[float]:
+        """Embed a retrieval query, falling back to the legacy symmetric call."""
+        return self.embed(text)
+
+    def embed_document(self, text: str) -> list[float]:
+        """Embed durable document content, falling back to the legacy call."""
+        return self.embed(text)
+
+    def embed_symmetric(self, text: str) -> list[float]:
+        """Embed text for a same-space comparison."""
+        return self.embed(text)
+
+    def embed_batch_queries(self, texts: list[str]) -> list[list[float]]:
+        """Batch query embedding with a legacy-provider fallback."""
+        return self.embed_batch(texts)
+
+    def embed_batch_documents(self, texts: list[str]) -> list[list[float]]:
+        """Batch document embedding with a legacy-provider fallback."""
+        return self.embed_batch(texts)
+
+    def embed_batch_symmetric(self, texts: list[str]) -> list[list[float]]:
+        """Batch same-space embedding with a legacy-provider fallback."""
+        return self.embed_batch(texts)
+
+    def close(self) -> None:
+        """Release provider resources.
+
+        Providers without external resources intentionally make this a no-op,
+        so callers can close an arbitrary embedding provider uniformly.
+        """
+        return None
+
     @property
     @abstractmethod
     def dim(self) -> int:
@@ -98,6 +134,78 @@ class EmbeddingProvider(ABC):
         thread-hop overhead on hot paths.
         """
         return True
+
+
+class PrefixEmbeddingProvider(EmbeddingProvider):
+    """Add explicit role prefixes while preserving a legacy provider API.
+
+    The wrapped provider receives the prefixed text through its existing
+    ``embed`` and ``embed_batch`` methods.  Prefixes are intentionally applied
+    here, exactly once, so providers that do not know about task roles remain
+    usable without changes.
+    """
+
+    def __init__(
+        self,
+        inner: EmbeddingProvider,
+        *,
+        query_prefix: str = "",
+        document_prefix: str = "",
+        symmetric_prefix: str = "",
+    ) -> None:
+        self.inner = inner
+        self.query_prefix = query_prefix
+        self.document_prefix = document_prefix
+        self.symmetric_prefix = symmetric_prefix
+
+    @property
+    def dim(self) -> int:
+        return self.inner.dim
+
+    @property
+    def should_offload_in_async(self) -> bool:
+        return self.inner.should_offload_in_async
+
+    def _prefix(self, role: EmbeddingRole) -> str:
+        return {
+            "query": self.query_prefix,
+            "document": self.document_prefix,
+            "symmetric": self.symmetric_prefix,
+        }[role]
+
+    def _with_prefix(self, role: EmbeddingRole, text: str) -> str:
+        return self._prefix(role) + text
+
+    def _batch_with_prefix(self, role: EmbeddingRole, texts: list[str]) -> list[str]:
+        return [self._with_prefix(role, text) for text in texts]
+
+    def embed(self, text: str) -> list[float]:
+        return self.embed_symmetric(text)
+
+    def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        return self.embed_batch_symmetric(texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.inner.embed(self._with_prefix("query", text))
+
+    def embed_document(self, text: str) -> list[float]:
+        return self.inner.embed(self._with_prefix("document", text))
+
+    def embed_symmetric(self, text: str) -> list[float]:
+        return self.inner.embed(self._with_prefix("symmetric", text))
+
+    def embed_batch_queries(self, texts: list[str]) -> list[list[float]]:
+        return self.inner.embed_batch(self._batch_with_prefix("query", texts))
+
+    def embed_batch_documents(self, texts: list[str]) -> list[list[float]]:
+        return self.inner.embed_batch(self._batch_with_prefix("document", texts))
+
+    def embed_batch_symmetric(self, texts: list[str]) -> list[list[float]]:
+        return self.inner.embed_batch(self._batch_with_prefix("symmetric", texts))
+
+    def close(self) -> None:
+        """Release resources held by the wrapped provider."""
+        self.inner.close()
 
 
 def _tokenize(text: str) -> list[str]:
@@ -187,7 +295,7 @@ class SimpleEmbeddingProvider(EmbeddingProvider):
             vec = local_rng.standard_normal(self._dim).astype(np.float32)
             norm = np.linalg.norm(vec)
             if norm > 0:
-                vec /= norm
+                np.divide(vec, norm, out=vec)
             self._projection[word] = vec
         return self._projection[word]
 
@@ -216,7 +324,7 @@ class SimpleEmbeddingProvider(EmbeddingProvider):
         # L2 normalize
         norm = np.linalg.norm(result)
         if norm > 0:
-            result /= norm
+            np.divide(result, norm, out=result)
 
         return result
 
@@ -272,6 +380,76 @@ class SimpleEmbeddingProvider(EmbeddingProvider):
             ]
 
 
+class FastembedProvider(EmbeddingProvider):
+    """
+    Local-first embedding provider backed by fastembed (quantized ONNX).
+
+    Runs fully in-process on CPU with no daemon, no external services, and
+    no API keys. First use downloads a small ONNX model (~100MB) into the
+    fastembed cache directory; subsequent calls are offline and fast.
+
+    Default model is BAAI/bge-small-en-v1.5 (384 dim), chosen for its
+    balance of retrieval quality, size, and inference speed.
+    """
+
+    def __init__(
+        self,
+        model: str = "BAAI/bge-small-en-v1.5",
+        cache_dir: str | None = None,
+        *,
+        threads: int = 0,
+    ) -> None:
+        if type(threads) is not int or threads < 0:
+            raise ValueError("FastEmbed threads must be a nonnegative integer")
+        try:
+            from fastembed import TextEmbedding
+        except ImportError as exc:
+            raise MnemosConfigurationError(
+                "fastembed is required for the 'fastembed' embedding provider. "
+                "Install with: pip install mnemos-memory"
+            ) from exc
+
+        self.model = model
+        self.threads = threads
+        self._engine = TextEmbedding(model_name=model, cache_dir=cache_dir, threads=threads or None)
+        self._dim: int | None = None
+
+    @property
+    def dim(self) -> int:
+        if self._dim is None:
+            self.embed("")
+        assert self._dim is not None
+        return self._dim
+
+    @property
+    def should_offload_in_async(self) -> bool:
+        return True
+
+    def _vectors(self, texts: list[str]) -> list[list[float]]:
+        generator = self._engine.embed(texts)
+        vectors: list[list[float]] = []
+        for arr in generator:
+            vec = np.asarray(arr, dtype=np.float32)
+            norm = np.linalg.norm(vec)
+            if norm > 0:
+                vec = vec / norm
+            vectors.append([float(x) for x in vec.tolist()])
+        if vectors:
+            self._dim = len(vectors[0])
+        return vectors
+
+    def embed(self, text: str) -> list[float]:
+        vectors = self._vectors([text or ""])
+        if not vectors:
+            raise RuntimeError("fastembed returned no embeddings.")
+        return vectors[0]
+
+    def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        return self._vectors(texts)
+
+
 class OllamaEmbeddingProvider(EmbeddingProvider):
     """
     Embedding provider backed by Ollama's embedding endpoints.
@@ -285,11 +463,18 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
         model: str = "nomic-embed-text",
         base_url: str = "http://localhost:11434",
         timeout: float = 30.0,
+        response_observer: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._dim: int | None = None
+        self.response_observer = response_observer
+        self._client: httpx.Client | None = None
+        self._client_condition = threading.Condition()
+        self._inflight_requests = 0
+        self._closed = False
+        self._close_error: Exception | None = None
 
     @property
     def dim(self) -> int:
@@ -312,6 +497,63 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
         self._dim = len(vec)
         return vec
 
+    def _observed_post(self, url: str, *, payload: dict[str, Any]) -> dict[str, Any]:
+        client = self._acquire_client()
+        try:
+            response = _http_post_json(url, payload=payload, timeout=self.timeout, client=client)
+        finally:
+            self._release_client()
+        if self.response_observer is not None:
+            try:
+                self.response_observer(response)
+            except Exception:
+                log_event(
+                    "mnemos.provider_observer_failure",
+                    level=logging.WARNING,
+                    provider="ollama",
+                    operation="embed_observer",
+                )
+        return response
+
+    def _acquire_client(self) -> httpx.Client:
+        with self._client_condition:
+            if self._closed:
+                raise RuntimeError("Ollama embedding provider is closed")
+            if self._client is None or self._client.is_closed:
+                self._client = httpx.Client(timeout=self.timeout)
+            self._inflight_requests += 1
+            return self._client
+
+    def _release_client(self) -> None:
+        with self._client_condition:
+            self._inflight_requests -= 1
+            if self._inflight_requests == 0:
+                self._client_condition.notify_all()
+
+    def close(self) -> None:
+        """Stop new requests and close the client after active work finishes."""
+        with self._client_condition:
+            if not self._closed:
+                self._closed = True
+            while self._inflight_requests:
+                self._client_condition.wait()
+            if self._close_error is not None:
+                raise self._close_error
+            client = self._client
+            if client is None:
+                return
+            if client.is_closed:
+                self._client = None
+                return
+            try:
+                client.close()
+            except Exception as exc:
+                # Retain the reference and failure so later close calls do not
+                # report success after HTTPX has marked the client closed.
+                self._close_error = exc
+                raise
+            self._client = None
+
     def embed(self, text: str) -> list[float]:
         # Prefer modern /api/embed endpoint.
         try:
@@ -321,10 +563,9 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
                 policy=RetryPolicy(),
                 should_retry=is_retryable_http_exception,
                 fn=lambda: self._parse_vector(
-                    _http_post_json(
+                    self._observed_post(
                         f"{self.base_url}/api/embed",
                         payload={"model": self.model, "input": text},
-                        timeout=self.timeout,
                     )
                 ),
             )
@@ -337,10 +578,9 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
                     policy=RetryPolicy(),
                     should_retry=is_retryable_http_exception,
                     fn=lambda: self._parse_vector(
-                        _http_post_json(
+                        self._observed_post(
                             f"{self.base_url}/api/embeddings",
                             payload={"model": self.model, "prompt": text},
-                            timeout=self.timeout,
                         )
                     ),
                 )
@@ -350,7 +590,7 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
                     level=logging.ERROR,
                     provider="ollama",
                     operation="embed",
-                    error=str(exc),
+                    error_type=type(exc).__name__,
                 )
                 raise
 
@@ -364,10 +604,9 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
                 operation="embed_batch",
                 policy=RetryPolicy(),
                 should_retry=is_retryable_http_exception,
-                fn=lambda: _http_post_json(
+                fn=lambda: self._observed_post(
                     f"{self.base_url}/api/embed",
                     payload={"model": self.model, "input": texts},
-                    timeout=self.timeout,
                 ),
             )
             embeddings = payload.get("embeddings")
@@ -381,7 +620,7 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
                 level=logging.ERROR,
                 provider="ollama",
                 operation="embed_batch",
-                error=str(exc),
+                error_type=type(exc).__name__,
             )
 
         # Graceful fallback if batch endpoint is unavailable.
@@ -511,7 +750,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="embed",
-                error=str(error),
+                error_type=type(error).__name__,
             )
             raise error
         except Exception as exc:
@@ -520,7 +759,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="embed",
-                error=str(exc),
+                error_type=type(exc).__name__,
             )
             raise
 
@@ -553,7 +792,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="embed_batch",
-                error=str(error),
+                error_type=type(error).__name__,
             )
             raise error
         except Exception as exc:
@@ -562,7 +801,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 level=logging.ERROR,
                 provider=provider_name,
                 operation="embed_batch",
-                error=str(exc),
+                error_type=type(exc).__name__,
             )
             raise
 
@@ -573,8 +812,13 @@ def _http_post_json(
     payload: dict[str, Any],
     timeout: float,
     headers: dict[str, str] | None = None,
+    client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    if headers is None:
+    if client is not None and headers is None:
+        response = client.post(url, json=payload, timeout=timeout)
+    elif client is not None:
+        response = client.post(url, json=payload, headers=headers, timeout=timeout)
+    elif headers is None:
         response = httpx.post(
             url,
             json=payload,
@@ -594,18 +838,76 @@ def _http_post_json(
     return raw
 
 
-async def embed_text_async(embedder: EmbeddingProvider, text: str) -> list[float]:
+def _validate_embedding_role(role: str) -> EmbeddingRole:
+    if role not in _EMBEDDING_ROLES:
+        raise ValueError(f"invalid embedding role {role!r}; expected query, document, or symmetric")
+    return role  # type: ignore[return-value]
+
+
+def _role_method(embedder: Any, role: str, *, batch: bool) -> Callable[..., Any]:
+    validated = _validate_embedding_role(role)
+    batch_names = {
+        "query": "embed_batch_queries",
+        "document": "embed_batch_documents",
+        "symmetric": "embed_batch_symmetric",
+    }
+    method_name = batch_names[validated] if batch else f"embed_{validated}"
+    method = getattr(embedder, method_name, None)
+    legacy_name = "embed_batch" if batch else "embed"
+    legacy = getattr(embedder, legacy_name, None)
+    # Keep the default symmetric helper byte-for-byte compatible with the
+    # legacy method for existing providers and observers.  Providers that
+    # explicitly override the symmetric role still receive that dispatch.
+    base_method = (
+        EmbeddingProvider.embed_batch_symmetric if batch else EmbeddingProvider.embed_symmetric
+    )
+    explicit_symmetric = (
+        validated == "symmetric"
+        and callable(method)
+        and (
+            not isinstance(embedder, EmbeddingProvider)
+            or getattr(type(embedder), method_name) is not base_method
+        )
+    )
+    if callable(method) and (validated != "symmetric" or explicit_symmetric):
+        return cast(Callable[..., Any], method)
+    if callable(legacy):
+        return cast(Callable[..., Any], legacy)
+    raise TypeError(f"embedding provider has no callable {method_name} or {legacy_name}")
+
+
+def embed_text_for_role(
+    embedder: Any, text: str, *, role: EmbeddingRole = "symmetric"
+) -> list[float]:
+    """Synchronously embed text using an explicit role when supported."""
+    return cast(list[float], _role_method(embedder, role, batch=False)(text))
+
+
+def embed_batch_for_role(
+    embedder: Any, texts: list[str], *, role: EmbeddingRole = "symmetric"
+) -> list[list[float]]:
+    """Synchronously batch-embed text using an explicit role when supported."""
+    return cast(list[list[float]], _role_method(embedder, role, batch=True)(texts))
+
+
+async def embed_text_async(
+    embedder: Any, text: str, *, role: EmbeddingRole = "symmetric"
+) -> list[float]:
     """Offload synchronous embedding providers from the async event loop."""
-    if not embedder.should_offload_in_async:
-        return embedder.embed(text)
-    return await asyncio.to_thread(embedder.embed, text)
+    method = _role_method(embedder, role, batch=False)
+    if not bool(getattr(embedder, "should_offload_in_async", True)):
+        return cast(list[float], method(text))
+    return cast(list[float], await asyncio.to_thread(method, text))
 
 
-async def embed_batch_async(embedder: EmbeddingProvider, texts: list[str]) -> list[list[float]]:
+async def embed_batch_async(
+    embedder: Any, texts: list[str], *, role: EmbeddingRole = "symmetric"
+) -> list[list[float]]:
     """Offload synchronous batch embedding work from the async event loop."""
-    if not embedder.should_offload_in_async:
-        return embedder.embed_batch(texts)
-    return await asyncio.to_thread(embedder.embed_batch, texts)
+    method = _role_method(embedder, role, batch=True)
+    if not bool(getattr(embedder, "should_offload_in_async", True)):
+        return cast(list[list[float]], method(texts))
+    return cast(list[list[float]], await asyncio.to_thread(method, texts))
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -637,7 +939,9 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     norm_b = np.linalg.norm(vb)
     if norm_a == 0 or norm_b == 0:
         return 0.0
-    return float(np.dot(va, vb) / (norm_a * norm_b))
+    # Float32 roundoff can put even a vector's self-similarity above 1,
+    # producing negative surprise and invalid graph weights.
+    return float(np.clip(np.dot(va, vb) / (norm_a * norm_b), -1.0, 1.0))
 
 
 def cosine_distance(a: list[float], b: list[float]) -> float:

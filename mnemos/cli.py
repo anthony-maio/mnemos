@@ -34,18 +34,33 @@ from .antigravity import (
 from .config import MemoryGovernanceConfig, MemorySafetyConfig, MnemosConfig, SurprisalConfig
 from .engine import MnemosEngine
 from .health import run_health_checks
-from .hook_autostore import SUPPORTED_HOOK_EVENTS, decide_autostore, parse_hook_payload
+from .hook_autostore import (
+    SUPPORTED_HOOK_EVENTS,
+    _extract_user_prompt,
+    _scope_id_from_payload,
+    decide_autostore,
+    parse_hook_payload,
+)
+
+SUPPORTED_RETRIEVE_EVENTS: tuple[str, ...] = ("UserPromptSubmit", "SessionStart")
 from .inspectability import build_chunk_inspection
 from .observability import configure_logging, log_event
+from .retrieval import render_context_chunk
 from .runtime import (
     build_embedder_from_env,
     build_llm_from_env,
     build_mnemos_config_from_env,
     build_store_from_env,
 )
-from .types import Interaction, RetrievalFeedbackEvent
+from .settings import AppSettings
+from .types import EpisodicEvent, Interaction, MemoryChunk, RetrievalFeedbackEvent
 from .utils.llm import MockLLMProvider, LLMProvider
-from .utils.storage import SQLiteStore
+from .utils.storage import (
+    SQLiteStore,
+    compute_canonical_key,
+    compute_event_fingerprint,
+    normalize_memory_text,
+)
 
 PROFILE_CHOICES = ("default",)
 VALID_SCOPES = ("project", "workspace", "global")
@@ -79,10 +94,8 @@ def _capture_mode_from_env(name: str, default: CaptureMode) -> CaptureMode:
 
 
 def _infer_embedding_provider(llm_provider: str) -> str:
-    provider = llm_provider.lower()
-    if provider in {"openai", "openclaw", "ollama"}:
-        return provider
-    return "simple"
+    settings = AppSettings.model_validate({"llm": {"provider": llm_provider.lower()}})
+    return settings.embedding.provider or "fastembed"
 
 
 def _build_profile_env(
@@ -163,6 +176,50 @@ def _chunk_scope(chunk: Any) -> tuple[str, str | None]:
     if not scope_id:
         scope_id = "default"
     return scope, scope_id
+
+
+def _repair_chunk_is_unassigned(chunk: MemoryChunk) -> bool:
+    """Keep legacy rows distinct from explicitly profiled memory on repair."""
+    metadata = chunk.metadata or {}
+    return all(
+        value is None or not str(value).strip()
+        for value in (metadata.get("user_profile_id"), metadata.get("profile_id"))
+    )
+
+
+def _repair_canonical_key(chunk: MemoryChunk) -> str:
+    metadata = chunk.metadata
+    scope = metadata.get("scope")
+    scope_id = metadata.get("scope_id")
+    profile = metadata.get("user_profile_id")
+    profile_id = str(profile).strip() if profile is not None and str(profile).strip() else None
+    valid_scope = scope == "global" or (
+        scope in {"project", "workspace"} and isinstance(scope_id, str) and bool(scope_id.strip())
+    )
+    if profile_id and valid_scope and not metadata.get("profile_id"):
+        return compute_canonical_key(
+            chunk.content, str(scope), None if scope == "global" else scope_id, profile_id
+        )
+    # Ambiguous ownership is preserved verbatim. In particular, old profile_id
+    # aliases and different unassigned project scopes must never be collapsed
+    # together or promoted into ordinary global memory by a repair.
+    identity = json.dumps(
+        {
+            key: metadata.get(key)
+            for key in (
+                "user_profile_id",
+                "profile_id",
+                "scope",
+                "scope_id",
+                "project_id",
+                "workspace_id",
+            )
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    sentinel = "legacy-unassigned" if _repair_chunk_is_unassigned(chunk) else "legacy-review"
+    return compute_canonical_key(chunk.content, sentinel, identity, "legacy-repair-identity")
 
 
 def _scope_filter(chunk: Any, scope: str, scope_id: str) -> bool:
@@ -316,6 +373,71 @@ def _close_store_quietly(store: Any) -> None:
         close()
 
 
+def _merged_canonical_chunk(chunks: list[MemoryChunk]) -> MemoryChunk:
+    canonical = sorted(chunks, key=lambda chunk: (chunk.created_at, chunk.id))[0].model_copy(
+        deep=True
+    )
+    canonical.canonical_key = _repair_canonical_key(canonical)
+    canonical.observation_count = sum(max(chunk.observation_count, 1) for chunk in chunks)
+    canonical.last_observed_at = max(
+        (chunk.last_observed_at or chunk.updated_at) for chunk in chunks
+    )
+    canonical.metadata = dict(canonical.metadata)
+    canonical.metadata["merged_duplicate_ids"] = [
+        chunk.id for chunk in chunks if chunk.id != canonical.id
+    ]
+    if canonical.surprisal_status == "unknown":
+        canonical.surprisal_status = "not_applicable"
+    if canonical.cognitive_state_status == "unknown":
+        canonical.cognitive_state_status = "not_applicable"
+    return canonical
+
+
+def _repair_sqlite_db(source_path: str, target_path: str, *, dry_run: bool) -> dict[str, Any]:
+    source_store = SQLiteStore(db_path=source_path)
+    target_store: SQLiteStore | None = None
+    try:
+        if not dry_run:
+            source_resolved = Path(source_path).resolve()
+            target_resolved = Path(target_path).resolve()
+            if source_resolved == target_resolved:
+                raise ValueError("repair-db target must be a different path from the source db.")
+            for suffix in ("", "-wal", "-shm"):
+                candidate = Path(f"{target_path}{suffix}")
+                if candidate.exists():
+                    candidate.unlink()
+            target_store = SQLiteStore(db_path=target_path)
+
+        source_chunks = source_store.get_all()
+        grouped: dict[str, list[MemoryChunk]] = {}
+        for chunk in source_chunks:
+            canonical_key = _repair_canonical_key(chunk)
+            grouped.setdefault(canonical_key, []).append(chunk)
+
+        canonical_chunks = [_merged_canonical_chunk(group) for group in grouped.values()]
+        duplicates_collapsed = max(len(source_chunks) - len(canonical_chunks), 0)
+
+        if target_store is not None:
+            for chunk in canonical_chunks:
+                # Grouping already produced one fact per canonical key. Keep
+                # that key and its original ownership metadata unchanged.
+                target_store.store(chunk)
+            target_store.rebuild_indexes(rebuild_fts=True, rebuild_vec=True)
+
+        return {
+            "source_chunks": len(source_chunks),
+            "canonical_chunks": len(canonical_chunks),
+            "duplicates_collapsed": duplicates_collapsed,
+            "dry_run": dry_run,
+            "source_path": source_path,
+            "target_path": target_path,
+        }
+    finally:
+        _close_store_quietly(source_store)
+        if target_store is not None:
+            _close_store_quietly(target_store)
+
+
 def _filtered_chunks(
     engine: MnemosEngine,
     *,
@@ -343,7 +465,7 @@ def _build_engine() -> MnemosEngine:
         engine = MnemosEngine(
             config=config,
             llm=llm,
-            embedder=build_embedder_from_env(default_provider="simple"),
+            embedder=build_embedder_from_env(),
             store=build_store_from_env(default_store_type="sqlite"),
         )
     except ValueError as exc:
@@ -383,13 +505,58 @@ def _build_hook_engine() -> MnemosEngine:
         engine = MnemosEngine(
             config=build_mnemos_config_from_env(default_store_type="sqlite"),
             llm=MockLLMProvider(),
-            embedder=build_embedder_from_env(default_provider="simple"),
+            embedder=build_embedder_from_env(),
             store=build_store_from_env(default_store_type="sqlite"),
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     return engine
+
+
+def _build_hook_store() -> Any:
+    try:
+        return build_store_from_env(default_store_type="sqlite")
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def _persist_episodic_interaction(
+    store: Any,
+    interaction: Interaction,
+    *,
+    scope: str,
+    scope_id: str | None,
+) -> tuple[EpisodicEvent, bool]:
+    source = str(interaction.metadata.get("source", "manual"))
+    hook_event = (
+        str(interaction.metadata.get("hook_event"))
+        if interaction.metadata.get("hook_event") is not None
+        else None
+    )
+    event = EpisodicEvent(
+        event_fingerprint=compute_event_fingerprint(
+            role=interaction.role,
+            content=interaction.content,
+            scope=scope,
+            scope_id=scope_id,
+            source=source,
+            hook_event=hook_event,
+            occurred_at=interaction.timestamp,
+        ),
+        role=interaction.role,
+        content=interaction.content,
+        normalized_content=normalize_memory_text(interaction.content),
+        scope=scope,
+        scope_id=scope_id,
+        source=source,
+        hook_event=hook_event,
+        metadata=dict(interaction.metadata),
+        occurred_at=interaction.timestamp,
+    )
+    persisted = store.append_episodic_event(event)
+    return persisted, persisted.id != event.id
 
 
 async def _cmd_store(args: argparse.Namespace) -> None:
@@ -421,6 +588,7 @@ async def _cmd_retrieve(args: argparse.Namespace) -> None:
         current_scope=args.current_scope,
         scope_id=(args.scope_id or None),
         allowed_scopes=allowed_scopes,
+        view=getattr(args, "view", "memory"),
     )
     results = []
     for chunk in chunks:
@@ -771,6 +939,17 @@ async def _cmd_migrate_store(args: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=2))
 
 
+async def _cmd_repair_db(args: argparse.Namespace) -> None:
+    if not args.source_sqlite_path or not args.target_sqlite_path:
+        raise ValueError("repair-db requires both --source-sqlite-path and --target-sqlite-path.")
+    summary = _repair_sqlite_db(
+        args.source_sqlite_path,
+        args.target_sqlite_path,
+        dry_run=args.dry_run,
+    )
+    print(json.dumps(summary, indent=2))
+
+
 async def _cmd_antigravity(args: argparse.Namespace) -> None:
     policy = _build_antigravity_artifact(args.host, args.target)
     if args.format == "json":
@@ -841,31 +1020,100 @@ async def _cmd_autostore_hook(args: argparse.Namespace) -> None:
         )
         return
 
-    engine = _build_hook_engine()
-    result = await engine.process(
-        decision.interaction,
-        scope=decision.scope,
-        scope_id=decision.scope_id,
-    )
-    print(
-        json.dumps(
-            {
-                "stored": result.stored,
-                "reason": result.reason,
-                "event": args.event,
-                "scope": decision.scope,
-                "scope_id": decision.scope_id,
-                "chunk_id": result.chunk.id if result.chunk else None,
-            },
-            indent=2,
+    store = _build_hook_store()
+    try:
+        persisted, duplicate = _persist_episodic_interaction(
+            store,
+            decision.interaction,
+            scope=decision.scope,
+            scope_id=decision.scope_id,
         )
-    )
+        print(
+            json.dumps(
+                {
+                    "queued": True,
+                    "reason": decision.reason,
+                    "event": args.event,
+                    "scope": decision.scope,
+                    "scope_id": decision.scope_id,
+                    "event_id": persisted.id,
+                    "event_fingerprint": persisted.event_fingerprint,
+                    "duplicate": duplicate,
+                },
+                indent=2,
+            )
+        )
+    finally:
+        _close_store_quietly(store)
+
+
+def _format_retrieved_context(chunks: list[Any], event: str) -> str:
+    if not chunks:
+        return ""
+    lines = [f"Mnemos memory ({event}) -- {len(chunks)} relevant prior memories:"]
+    for idx, chunk in enumerate(chunks, 1):
+        scope = chunk.metadata.get("scope", "global") if chunk.metadata else "global"
+        scope_id = chunk.metadata.get("scope_id") if chunk.metadata else None
+        scope_tag = f"{scope}:{scope_id}" if scope_id else scope
+        rendered = render_context_chunk(chunk).strip().replace("\n", " ")
+        if len(rendered) > 400:
+            rendered = rendered[:397] + "..."
+        lines.append(f"  {idx}. [{scope_tag}] {rendered}")
+    return "\n".join(lines)
+
+
+async def _cmd_retrieve_hook(args: argparse.Namespace) -> None:
+    if not _env_bool("MNEMOS_AUTO_RETRIEVE", True):
+        return
+
+    if args.event not in SUPPORTED_RETRIEVE_EVENTS:
+        return
+
+    payload = _read_hook_payload(args.payload)
+    payload_scope_id = _scope_id_from_payload(payload)
+    scope_id = args.scope_id or payload_scope_id or "default"
+
+    if args.event == "UserPromptSubmit":
+        query = _extract_user_prompt(payload) or ""
+    else:
+        query = payload_scope_id or "project context recent work"
+
+    query = query.strip()
+    if not query or len(query) < 3:
+        return
+
+    try:
+        engine = _build_hook_engine()
+        chunks = await engine.retrieve(
+            query,
+            top_k=args.top_k,
+            reconsolidate=False,
+            current_scope=args.scope,
+            scope_id=scope_id,
+            allowed_scopes=["project", "workspace", "global"],
+        )
+    except Exception:
+        return
+
+    context_text = _format_retrieved_context(list(chunks), args.event)
+    if not context_text:
+        return
+
+    output = {
+        "hookSpecificOutput": {
+            "hookEventName": args.event,
+            "additionalContext": context_text,
+        }
+    }
+    print(json.dumps(output))
 
 
 def _cmd_ui(args: argparse.Namespace) -> None:
     from .control_plane import ControlPlaneService
     from .ui_server import run_ui_server
 
+    if args.config_path:
+        os.environ["MNEMOS_CONFIG_PATH"] = str(Path(args.config_path).resolve())
     service = ControlPlaneService(
         cwd=Path.cwd(),
         env=os.environ,
@@ -927,6 +1175,12 @@ def main() -> None:
         "--no-reconsolidate",
         action="store_true",
         help="Disable post-retrieval background reconsolidation.",
+    )
+    sp_retrieve.add_argument(
+        "--view",
+        choices=("memory", "captured_evidence"),
+        default="memory",
+        help="Retrieval channel to return (default: memory).",
     )
 
     # consolidate
@@ -1105,6 +1359,14 @@ def main() -> None:
     sp_migrate.add_argument("--target-sqlite-path", default="")
     sp_migrate.add_argument("--dry-run", action="store_true")
 
+    sp_repair = subparsers.add_parser(
+        "repair-db",
+        help="Build a clean SQLite database by collapsing exact duplicates and rebuilding indexes.",
+    )
+    sp_repair.add_argument("--source-sqlite-path", required=True)
+    sp_repair.add_argument("--target-sqlite-path", required=True)
+    sp_repair.add_argument("--dry-run", action="store_true")
+
     sp_antigravity = subparsers.add_parser(
         "antigravity",
         help="Generate host autopilot policy text for automatic Mnemos tool use.",
@@ -1161,6 +1423,31 @@ def main() -> None:
         help="Print decision without storing.",
     )
 
+    sp_retrieve_hook = subparsers.add_parser(
+        "retrieve-hook",
+        help="Retrieve relevant memories for a hook event and emit additionalContext JSON.",
+    )
+    sp_retrieve_hook.add_argument("event", choices=SUPPORTED_RETRIEVE_EVENTS)
+    sp_retrieve_hook.add_argument(
+        "--payload",
+        default="",
+        help="Optional raw JSON payload (stdin is used when omitted).",
+    )
+    sp_retrieve_hook.add_argument(
+        "--top-k", type=int, default=5, help="Max memories to retrieve (default: 5)."
+    )
+    sp_retrieve_hook.add_argument(
+        "--scope",
+        choices=VALID_SCOPES,
+        default="project",
+        help="Current scope for retrieval (default: project).",
+    )
+    sp_retrieve_hook.add_argument(
+        "--scope-id",
+        default="",
+        help="Optional explicit scope id; defaults to payload cwd basename.",
+    )
+
     sp_ui = subparsers.add_parser(
         "ui",
         help="Launch the local Mnemos onboarding and control-plane UI.",
@@ -1170,7 +1457,212 @@ def main() -> None:
     sp_ui.add_argument("--config-path", default="")
     sp_ui.add_argument("--no-browser", action="store_true")
 
+    subparsers.add_parser("service-stop", help="Stop the owning service before offline maintenance")
+    sp_jobs = subparsers.add_parser("jobs", help="List processing jobs in the current scope")
+    sp_jobs.add_argument(
+        "--status", choices=["pending", "leased", "completed", "failed", "exhausted"]
+    )
+    sp_jobs.add_argument("--limit", type=int, default=50)
+    sp_legacy = subparsers.add_parser(
+        "legacy-review", help="Review unassigned legacy facts (read-only)"
+    )
+    sp_legacy.add_argument("--limit", type=int, default=50)
+    sp_legacy.add_argument("--after-id", default="")
+    sp_routing = subparsers.add_parser(
+        "routing-review", help="Review unresolved host routing diagnostics (metadata only)"
+    )
+    sp_routing.add_argument("--limit", type=int, default=256)
+    sp_routing.add_argument(
+        "--unconfigured",
+        action="store_true",
+        help="Review records explicitly recorded without a configured profile",
+    )
+    sp_routing_ack = subparsers.add_parser(
+        "routing-review-ack", help="Dismiss one unresolved host routing diagnostic"
+    )
+    sp_routing_ack.add_argument("record_id")
+    sp_routing_ack.add_argument("--unconfigured", action="store_true")
+    for job_command, job_help in (
+        ("job-status", "Inspect one processing job in the current scope"),
+        ("retry-job", "Requeue an exhausted job after fixing its failure"),
+    ):
+        subparsers.add_parser(job_command, help=job_help).add_argument("job_id")
+    sp_enable = subparsers.add_parser(
+        "enable-project", help="Register and enable this project for local memory"
+    )
+    sp_backup = subparsers.add_parser("backup", help="Create a consistent private memory snapshot")
+    sp_backup.add_argument("destination")
+    sp_restore = subparsers.add_parser(
+        "restore", help="Restore a snapshot to a new database; preserve current forget records"
+    )
+    sp_restore.add_argument("archive")
+    sp_restore.add_argument("destination")
+    sp_reindex = subparsers.add_parser(
+        "reindex", help="Build embeddings from current configuration while the service is stopped"
+    )
+    sp_reindex.add_argument(
+        "--activate", action="store_true", help="Back up and activate only a complete generation"
+    )
+    sp_reindex.add_argument("--batch-size", type=int, default=100)
+    sp_reindex.add_argument("--max-batches", type=int)
+    sp_enable.add_argument("--path", default=".")
+    sp_enable.add_argument("--profile", required=True)
+    sp_enable.add_argument("--workspace-id", default=None)
+    sp_correct = subparsers.add_parser("correct", help="Correct a fact using its current version")
+    sp_correct.add_argument("fact_id")
+    sp_correct.add_argument("content")
+    sp_correct.add_argument("--expected-version", type=int, required=True)
+    sp_forget = subparsers.add_parser("forget", help="Forget a fact and suppress automatic replay")
+    sp_forget.add_argument("fact_id")
+    sp_forget.add_argument("--expected-version", type=int, required=True)
+    sp_retrieve.add_argument(
+        "--retrieval-profile", choices=("baseline", "biomimetic"), default="baseline"
+    )
+    sp_retrieve.add_argument("--max-context-tokens", type=int, default=1200)
+
     args = parser.parse_args()
+    if args.command in {"routing-review", "routing-review-ack"}:
+        from .routing_review import ack_routing_failure, list_routing_failures
+
+        profile = os.environ.get("MNEMOS_USER_PROFILE_ID", "").strip() or None
+        if profile is None and not args.unconfigured:
+            parser.error("Set MNEMOS_USER_PROFILE_ID or pass --unconfigured explicitly")
+        directory = os.environ.get("MNEMOS_ROUTING_REVIEW_DIR") or None
+        try:
+            if args.command == "routing-review":
+                result = {
+                    "schema_version": 1,
+                    "status": "committed",
+                    "read_only": True,
+                    "unconfigured": args.unconfigured,
+                    "records": list_routing_failures(
+                        configured_profile=None if args.unconfigured else profile,
+                        directory=directory,
+                        limit=args.limit,
+                    ),
+                }
+            else:
+                result = {
+                    "schema_version": 1,
+                    "status": "committed",
+                    "acknowledged": ack_routing_failure(
+                        args.record_id,
+                        configured_profile=None if args.unconfigured else profile,
+                        directory=directory,
+                    ),
+                    "record_id": args.record_id,
+                    "unconfigured": args.unconfigured,
+                }
+        except (OSError, TypeError, ValueError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return
+    if args.command in {"migrate-store", "repair-db"}:
+        import sqlite3
+        from contextlib import closing
+        from .service import _ProcessLock, default_descriptor_path
+
+        lock = _ProcessLock(default_descriptor_path().with_suffix(".lock"))
+        if not lock.acquire():
+            parser.error("Stop the Mnemos service before offline database maintenance")
+        try:
+            source_path = Path(args.source_sqlite_path).resolve()
+            if not source_path.is_file():
+                parser.error("The source database must already exist")
+            with closing(
+                sqlite3.connect(source_path.as_uri() + "?mode=ro", uri=True)
+            ) as connection:
+                managed = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_jobs'"
+                ).fetchone()
+            if managed:
+                parser.error(
+                    "Use backup/restore for managed stores; legacy copying loses lifecycle evidence"
+                )
+            if Path(args.target_sqlite_path).exists():
+                parser.error("Offline maintenance requires a new target database path")
+            if args.command == "migrate-store":
+                asyncio.run(_cmd_migrate_store(args))
+            else:
+                asyncio.run(_cmd_repair_db(args))
+        finally:
+            lock.release()
+        return
+    if args.command == "reindex":
+        from .reindex import reindex_configured_store
+
+        try:
+            result = asyncio.run(
+                reindex_configured_store(
+                    activate=args.activate, batch_size=args.batch_size, max_batches=args.max_batches
+                )
+            )
+            print(json.dumps(result, indent=2))
+        except (ValueError, KeyError, OSError) as exc:
+            parser.error(str(exc))
+        return
+    if args.command in {"autostore-hook", "retrieve-hook"}:
+        from .adapters.claude_code import ClaudeCodeAdapter, _native_output
+        from .adapters.diagnostics import emit_hook_diagnostic
+
+        try:
+            if args.command == "autostore-hook" and args.dry_run:
+                print(json.dumps({"status": "dry_run", "stored": False, "committed": False}))
+                return
+            payload = _read_hook_payload(args.payload)
+            adapter = ClaudeCodeAdapter(top_k=getattr(args, "top_k", 5))
+            if args.command == "retrieve-hook":
+                hook_result = asyncio.run(adapter.retrieve_context(args.event, payload))
+                if hook_result.status == "degraded":
+                    emit_hook_diagnostic(host="claude-code", event=args.event, status="degraded")
+                output = _native_output(args.event, hook_result)
+                if output:
+                    print(json.dumps(output))
+            else:
+                hook_result = asyncio.run(
+                    adapter.handle(args.event, payload, include_retrieval=False)
+                )
+                if hook_result.status == "degraded":
+                    emit_hook_diagnostic(host="claude-code", event=args.event, status="degraded")
+        except Exception as exc:
+            emit_hook_diagnostic(
+                host="claude-code", event=args.event, status="error", exception=exc
+            )
+        return
+    if args.command in {
+        "jobs",
+        "legacy-review",
+        "job-status",
+        "retry-job",
+        "service-stop",
+        "enable-project",
+        "backup",
+        "restore",
+        "store",
+        "retrieve",
+        "correct",
+        "forget",
+        "consolidate",
+        "stats",
+        "inspect",
+        "list",
+        "feedback",
+        "search",
+        "export",
+        "purge",
+        "feedback-list",
+        "feedback-export",
+    }:
+        from .managed_cli import run_command
+
+        try:
+            result = asyncio.run(run_command(args))
+            if result.get("status") in {"degraded", "queued", "error"} or result.get("error"):
+                raise SystemExit(1)
+        except (ValueError, KeyError, OSError) as exc:
+            parser.error(str(exc))
+        return
+
     if args.command == "retrieve":
         args.reconsolidate = not args.no_reconsolidate
 
@@ -1204,10 +1696,14 @@ def main() -> None:
         asyncio.run(_cmd_profile(args))
     elif args.command == "migrate-store":
         asyncio.run(_cmd_migrate_store(args))
+    elif args.command == "repair-db":
+        asyncio.run(_cmd_repair_db(args))
     elif args.command == "antigravity":
         asyncio.run(_cmd_antigravity(args))
     elif args.command == "autostore-hook":
         asyncio.run(_cmd_autostore_hook(args))
+    elif args.command == "retrieve-hook":
+        asyncio.run(_cmd_retrieve_hook(args))
     elif args.command == "ui":
         _cmd_ui(args)
 

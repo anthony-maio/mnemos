@@ -16,25 +16,34 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from .config import MnemosConfig, MutableRAGConfig, SurprisalConfig
+from .config import MnemosConfig, ModuleConfig, MutableRAGConfig, SurprisalConfig
 from .engine import MnemosEngine
+from .retrieval_config import RetrievalConfig
 from .runtime import build_embedder_from_env
 from .types import Interaction, MemoryChunk, RetrievalFeedbackEvent
+from .utils.embeddings import embed_batch_for_role, embed_text_for_role
 from .utils.llm import MockLLMProvider
 from .utils.storage import InMemoryStore, MemoryStore, SQLiteStore
 
-BENCHMARK_DATASET_DIR = Path(__file__).resolve().parents[1] / "benchmarks" / "datasets"
+_PACKAGE_DATASET_DIR = Path(__file__).resolve().parent / "resources" / "benchmark-datasets"
+BENCHMARK_DATASET_DIR = (
+    _PACKAGE_DATASET_DIR
+    if _PACKAGE_DATASET_DIR.is_dir()
+    else Path(__file__).resolve().parents[1] / "benchmarks" / "datasets"
+)
 DATASET_PACKS: dict[str, tuple[str, ...]] = {
     "claim-driving": (
         "contradiction-update-v1.jsonl",
         "preference-drift-v1.jsonl",
         "cross-project-scope-v1.jsonl",
-    )
+    ),
+    "scope-isolation": ("cross-project-scope-v1.jsonl",),
 }
 DEFAULT_MAX_P95_LATENCY_RATIO_BY_STORE: dict[str, float] = {
     "memory": 2.0,
@@ -564,13 +573,18 @@ async def _run_engine_roundtrip(
     documents: list[BenchmarkDocument],
     queries: list[BenchmarkQuery],
     top_k: int,
-) -> tuple[dict[str, str], list[list[str]], list[set[str]], list[float]]:
+    observation_start: datetime,
+    ingest_started: float,
+) -> tuple[dict[str, str], list[list[str]], list[set[str]], list[float], float, int]:
     id_map: dict[str, str] = {}
-    for doc in documents:
+    first_observed: dict[str, datetime] = {}
+    for index, doc in enumerate(documents):
+        observed_at = observation_start + timedelta(seconds=index)
         result = await engine.process(
             Interaction(
                 role="user",
                 content=doc.content,
+                timestamp=observed_at,
                 metadata={"source": "benchmark", "benchmark_id": doc.id},
             ),
             scope=doc.scope,
@@ -578,11 +592,18 @@ async def _run_engine_roundtrip(
         )
         if not result.stored or result.chunk is None:
             raise RuntimeError(f"Engine failed to store benchmark document: {doc.id}")
+        result.chunk.created_at = first_observed.setdefault(result.chunk.id, observed_at)
+        result.chunk.updated_at = observed_at
+        result.chunk.last_observed_at = observed_at
+        engine.store.update(result.chunk.id, result.chunk)
         id_map[doc.id] = result.chunk.id
+
+    ingest_seconds = time.perf_counter() - ingest_started
 
     retrieved_ids: list[list[str]] = []
     relevant_ids: list[set[str]] = []
     latencies_ms: list[float] = []
+    foreign_scope_results = 0
 
     for query in queries:
         start = time.perf_counter()
@@ -596,13 +617,15 @@ async def _run_engine_roundtrip(
         )
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         latencies_ms.append(elapsed_ms)
+        scope_check = _scope_filter_for_query(query)
+        foreign_scope_results += sum(1 for chunk in chunks if not scope_check(chunk))
         retrieved_ids.append([chunk.id for chunk in chunks])
         mapped_relevant_ids = {id_map[doc_id] for doc_id in query.relevant_ids if doc_id in id_map}
         if not mapped_relevant_ids:
             raise RuntimeError(f"Query {query.text!r} has no mapped relevant IDs.")
         relevant_ids.append(mapped_relevant_ids)
 
-    return id_map, retrieved_ids, relevant_ids, latencies_ms
+    return id_map, retrieved_ids, relevant_ids, latencies_ms, ingest_seconds, foreign_scope_results
 
 
 def _build_comparisons(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -628,11 +651,13 @@ def _build_comparisons(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "recall_at_k": baseline["recall_at_k"],
                     "mrr": baseline["mrr"],
                     "latency_p95_ms": baseline["latency_p95_ms"],
+                    "foreign_scope_results": int(baseline.get("foreign_scope_results", 0)),
                 },
                 "engine": {
                     "recall_at_k": engine["recall_at_k"],
                     "mrr": engine["mrr"],
                     "latency_p95_ms": engine["latency_p95_ms"],
+                    "foreign_scope_results": int(engine.get("foreign_scope_results", 0)),
                 },
                 "delta_engine_minus_baseline": {
                     "recall_at_k": engine["recall_at_k"] - baseline["recall_at_k"],
@@ -694,7 +719,12 @@ def evaluate_production_replacement_gate(
             else DEFAULT_MAX_P95_LATENCY_RATIO_BY_STORE.get(store_type, 2.0)
         )
 
-        passed = mrr_lift_ratio >= min_mrr_lift and latency_ratio <= applied_max_latency_ratio
+        engine_foreign_scope = int(comp["engine"].get("foreign_scope_results", 0))
+        passed = (
+            mrr_lift_ratio >= min_mrr_lift
+            and latency_ratio <= applied_max_latency_ratio
+            and engine_foreign_scope == 0
+        )
         details.append(
             {
                 "dataset": comp["dataset"],
@@ -703,6 +733,7 @@ def evaluate_production_replacement_gate(
                 "latency_p95_ratio": latency_ratio,
                 "max_latency_p95_ratio": applied_max_latency_ratio,
                 "latency_ratio_floor_ms": applied_latency_floor_ms,
+                "foreign_scope_results": engine_foreign_scope,
                 "passed": passed,
             }
         )
@@ -778,6 +809,8 @@ def run_retrieval_benchmark(
     sqlite_path: Path | None = None,
     queries: list[BenchmarkQuery] | None = None,
     baseline_scope_aware: bool = False,
+    observation_end: datetime | None = None,
+    engine_relevance_floor: float | None = None,
 ) -> dict[str, Any]:
     """Run one benchmark pass for one storage backend and retriever mode."""
     if top_k <= 0:
@@ -786,6 +819,11 @@ def run_retrieval_benchmark(
         raise ValueError("Benchmark requires at least one document.")
     if retriever not in {"baseline", "engine"}:
         raise ValueError("retriever must be 'baseline' or 'engine'.")
+    observation_end = observation_end or datetime.now(timezone.utc)
+    if observation_end.utcoffset() is None:
+        raise ValueError("observation_end must include a timezone")
+    observation_end = observation_end.astimezone(timezone.utc)
+    observation_start = observation_end - timedelta(seconds=len(documents))
 
     benchmark_queries = queries or build_queries(documents)
     if query_limit is not None and query_limit > 0:
@@ -803,13 +841,18 @@ def run_retrieval_benchmark(
     retrieved_ids: list[list[str]] = []
     relevant_ids: list[set[str]] = []
     latencies_ms: list[float] = []
+    foreign_scope_results = 0
+    effective_retrieval_config: dict[str, Any] | None = None
 
     if retriever == "baseline":
-        document_embeddings = embedder.embed_batch([doc.content for doc in documents])
+        document_embeddings = embed_batch_for_role(
+            embedder, [doc.content for doc in documents], role="document"
+        )
         if not document_embeddings:
             raise ValueError("Unable to generate document embeddings.")
         id_map: dict[str, str] = {}
-        for doc, embedding in zip(documents, document_embeddings):
+        for index, (doc, embedding) in enumerate(zip(documents, document_embeddings)):
+            observed_at = observation_start + timedelta(seconds=index)
             store_id = _benchmark_store_id(doc.id)
             id_map[doc.id] = store_id
             metadata: dict[str, Any] = {"source": "benchmark", "scope": doc.scope}
@@ -821,17 +864,22 @@ def run_retrieval_benchmark(
                     content=doc.content,
                     embedding=embedding,
                     metadata=metadata,
+                    created_at=observed_at,
+                    updated_at=observed_at,
+                    last_observed_at=observed_at,
                 )
             )
         ingest_seconds = time.perf_counter() - ingest_start
 
         for query in benchmark_queries:
             start = time.perf_counter()
-            query_embedding = embedder.embed(query.text)
-            scope_filter = _scope_filter_for_query(query) if baseline_scope_aware else None
+            query_embedding = embed_text_for_role(embedder, query.text, role="query")
+            scope_check = _scope_filter_for_query(query)
+            scope_filter = scope_check if baseline_scope_aware else None
             chunks = store.retrieve(query_embedding, top_k=top_k, filter_fn=scope_filter)
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             latencies_ms.append(elapsed_ms)
+            foreign_scope_results += sum(1 for chunk in chunks if not scope_check(chunk))
             retrieved_ids.append([chunk.id for chunk in chunks])
             mapped_relevant_ids = {
                 id_map[doc_id] for doc_id in query.relevant_ids if doc_id in id_map
@@ -840,24 +888,37 @@ def run_retrieval_benchmark(
                 raise RuntimeError(f"Query {query.text!r} has no mapped relevant IDs.")
             relevant_ids.append(mapped_relevant_ids)
     else:
+        retrieval_cfg = (
+            RetrievalConfig(relevance_floor=engine_relevance_floor)
+            if engine_relevance_floor is not None
+            else RetrievalConfig()
+        )
+        effective_retrieval_config = retrieval_cfg.model_dump()
         engine = MnemosEngine(
             config=MnemosConfig(
+                modules=ModuleConfig(
+                    surprisal=True, mutable_rag=True, affective=True, sleep=True, spreading=True
+                ),
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 mutable_rag=MutableRAGConfig(enabled=False),
+                retrieval=retrieval_cfg,
             ),
             llm=MockLLMProvider(),
             embedder=embedder,
             store=store,
         )
-        _, retrieved_ids, relevant_ids, latencies_ms = asyncio.run(
-            _run_engine_roundtrip(
-                engine=engine,
-                documents=documents,
-                queries=benchmark_queries,
-                top_k=top_k,
+        _, retrieved_ids, relevant_ids, latencies_ms, ingest_seconds, foreign_scope_results = (
+            asyncio.run(
+                _run_engine_roundtrip(
+                    engine=engine,
+                    documents=documents,
+                    queries=benchmark_queries,
+                    top_k=top_k,
+                    observation_start=observation_start,
+                    ingest_started=ingest_start,
+                )
             )
         )
-        ingest_seconds = time.perf_counter() - ingest_start
 
     metrics = compute_retrieval_metrics(
         retrieved_ids=retrieved_ids,
@@ -875,10 +936,16 @@ def run_retrieval_benchmark(
         "ingest_seconds": ingest_seconds,
         "recall_at_k": metrics["recall_at_k"],
         "mrr": metrics["mrr"],
+        "foreign_scope_results": foreign_scope_results,
         "latency_mean_ms": metrics["latency_mean_ms"],
         "latency_p95_ms": metrics["latency_p95_ms"],
         "query_latencies_ms": latencies_ms,
+        "retrieval_config": effective_retrieval_config,
         "store_stats": store.get_stats(),
+        "chronology": {
+            "policy": "dataset_order_1s_v1",
+            "observation_end_exclusive": observation_end.isoformat(),
+        },
     }
 
     _close_store(store)
@@ -957,6 +1024,16 @@ def main() -> None:
         help="Apply query scope filters to baseline retriever (disabled by default).",
     )
     parser.add_argument(
+        "--engine-relevance-floor",
+        type=float,
+        default=None,
+        help=(
+            "Optional semantic relevance floor override for the engine retriever "
+            "(defaults to RetrievalConfig.relevance_floor; use 0.0 for apples-to-apples "
+            "SimpleEmbeddingProvider comparisons against the floorless baseline)."
+        ),
+    )
+    parser.add_argument(
         "--repetitions",
         type=int,
         default=1,
@@ -996,6 +1073,7 @@ def main() -> None:
         dataset_label = "built-in"
 
     reports: list[dict[str, Any]] = []
+    observation_end = datetime.now(timezone.utc)
     for repetition in range(args.repetitions):
         results: list[dict[str, Any]] = []
         for dataset_name, documents, benchmark_queries in dataset_runs:
@@ -1016,6 +1094,8 @@ def main() -> None:
                         sqlite_path=run_sqlite_path,
                         queries=benchmark_queries,
                         baseline_scope_aware=args.baseline_scope_aware,
+                        observation_end=observation_end,
+                        engine_relevance_floor=args.engine_relevance_floor,
                     )
                     result["dataset"] = dataset_name
                     results.append(result)

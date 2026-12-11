@@ -10,7 +10,10 @@ def test_ci_runs_shipped_repeat_benchmark_gate() -> None:
 
     assert "benchmark_gate:" in workflow
     assert "--stores memory,sqlite" in workflow
-    assert "--dataset-pack claim-driving" in workflow
+    assert "--dataset-pack scope-isolation" in workflow
+    assert "--engine-relevance-floor 0.0" in workflow
     assert "--repetitions 2" in workflow
     assert "--enforce-production-gate" in workflow
+    assert "tests/test_retrieval_contract.py" in workflow
+    assert "tests/test_reconsolidation_contract.py" in workflow
     assert "qdrant" not in workflow

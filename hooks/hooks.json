@@ -1,34 +1,23 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import runpy,sys;sys.argv[:]=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\" \"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py\" SessionStart"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "matcher": "",
         "hooks": [
           {
             "type": "command",
-            "command": "mnemos-cli autostore-hook UserPromptSubmit 2>/dev/null || true"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "mnemos-cli autostore-hook PostToolUse 2>/dev/null || true"
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "mnemos-cli consolidate 2>/dev/null || true"
+            "command": "python -c \"import runpy,sys;sys.argv[:]=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\" \"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py\" UserPromptSubmit"
           }
         ]
       }
@@ -39,7 +28,29 @@
         "hooks": [
           {
             "type": "command",
-            "command": "mnemos-cli consolidate 2>/dev/null || true"
+            "command": "python -c \"import runpy,sys;sys.argv[:]=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\" \"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py\" Stop"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import runpy,sys;sys.argv[:]=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\" \"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py\" PreCompact"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import runpy,sys;sys.argv[:]=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\" \"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py\" PostCompact"
           }
         ]
       }

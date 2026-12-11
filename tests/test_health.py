@@ -41,9 +41,9 @@ def test_health_reports_degraded_when_using_mock_llm(monkeypatch: pytest.MonkeyP
 
     report = run_health_checks()
 
-    assert report["status"] == "degraded"
-    assert report["degraded_mode"] is True
-    assert report["summary"]["warn"] >= 1
+    assert report["status"] == "not_ready"
+    assert report["degraded_mode"] is False
+    assert report["summary"]["fail"] >= 1
 
 
 def test_health_reports_ready_for_openclaw_default_profile(
@@ -159,6 +159,7 @@ def test_health_reports_legacy_unscoped_sqlite_chunks(
 
 
 def test_health_uses_mnemos_config_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("MNEMOS_SQLITE_PATH", raising=False)  # the config names the database
     config_path = tmp_path / "mnemos.toml"
     db_path = tmp_path / "health-configured.db"
     config_path.write_text(
@@ -225,3 +226,41 @@ def test_health_reports_sqlite_vec_acceleration(
     assert report["vector_acceleration"]["enabled"] is True
     assert report["vector_acceleration"]["provider"] == "sqlite-vec"
     assert any(check["name"] == "store.sqlite.vec" for check in report["checks"])
+
+
+def test_health_recognizes_fastembed_and_reports_provider_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MNEMOS_STORE_TYPE", "sqlite")
+    monkeypatch.setenv("MNEMOS_SQLITE_PATH", str(tmp_path / "fastembed.db"))
+    monkeypatch.setenv("MNEMOS_LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("MNEMOS_EMBEDDING_PROVIDER", "fastembed")
+
+    report = run_health_checks()
+
+    assert report["embedding_provider"] == "fastembed"
+    assert any(check["name"] == "embedding.fastembed" for check in report["checks"])
+    assert report["provider_state"]["llm"]["configured"] is True
+    assert report["provider_state"]["llm"]["reachable"] == "not_checked"
+    assert report["provider_state"]["llm"]["model_ready"] == "not_checked"
+
+
+def test_health_reports_actionable_next_actions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    db_path = tmp_path / "mnemos_actionable_health.db"
+    monkeypatch.setenv("MNEMOS_STORE_TYPE", "memory")
+    monkeypatch.setenv("MNEMOS_SQLITE_PATH", str(db_path))
+    monkeypatch.setenv("MNEMOS_LLM_PROVIDER", "mock")
+    monkeypatch.setenv("MNEMOS_EMBEDDING_PROVIDER", "simple")
+
+    report = run_health_checks()
+
+    assert report["status"] == "degraded"
+    assert report["next_actions"]
+    assert any("sqlite" in action.lower() for action in report["next_actions"])
+    assert any("mnemos ui" in action.lower() for action in report["next_actions"])
+    assert any(
+        "openclaw" in action.lower() or "openai" in action.lower()
+        for action in report["next_actions"]
+    )

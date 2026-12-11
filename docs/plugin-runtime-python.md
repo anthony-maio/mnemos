@@ -1,16 +1,17 @@
-# Explicit Python selection in the plugin wrapper
+# Python selection for Claude plugin servers and hooks
 
-When `MNEMOS_PLUGIN_PYTHON` is a command such as `python`, the wrapper resolves
-it against the supplied `PATH` and launches the resulting absolute path. On
-Windows, launching the bare command can select the base interpreter instead
-of the virtual environment at the start of `PATH`, leaving the MCP server
-without its installed dependencies.
+Both wrappers resolve a command in `MNEMOS_PLUGIN_PYTHON`, such as `python`,
+against the configured PATH before launching it. This prevents Windows from
+substituting the base interpreter for the selected virtual environment.
+Executable extensions are respected, and Linux virtual-environment symlinks
+are preserved. An explicit absolute or relative path remains literal.
 
-The wrapper searches only listed directories, preserves virtual-environment
-symlinks and reports a missing command before launching the server. An explicit
-absolute or relative path is retained. Leaving the override unset still uses
-the plugin's managed environment.
+If a command is unavailable, the MCP wrapper exits with a diagnostic that names
+the override and PATH. The hook reports `runtime_not_ready`, skips with exit
+zero and performs no installation. Skipping is not successful capture. Existing
+hook handling still prevents a child exit of two from blocking the host.
 
-The selected interpreter must already have Mnemos and its MCP dependencies
-installed. This override selects an interpreter; it does not install those
-dependencies or activate a host integration.
+Without an explicit override, the MCP wrapper continues to own installation
+of the managed runtime. Hooks use it only when its existing source stamp is
+current. This source-wrapper repair does not alter the frozen memory wheel,
+its configuration or its quality and timing results.

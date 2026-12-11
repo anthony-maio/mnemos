@@ -1,0 +1,26 @@
+"""Compatibility exports for source-extraction development benchmarks."""
+
+from mnemos.extraction.assertion_inventory import (
+    Assertion as Assertion,
+    Inventory as Inventory,
+    RETAINED_KINDS as RETAINED_KINDS,
+    INVENTORY_PROMPT as INVENTORY_PROMPT,
+    _sources as _sources,
+    validate_inventory as validate_inventory,
+    retained_assertions as retained_assertions,
+    inventory_assertions as inventory_assertions,
+    Qualification as Qualification,
+    QualifiedAssertion as QualifiedAssertion,
+    QualifiedInventory as QualifiedInventory,
+    QUALIFIED_PROMPT as QUALIFIED_PROMPT,
+    QUALIFIED_PROMPT_V3 as QUALIFIED_PROMPT_V3,
+    _validate_qualified_inventory as _validate_qualified_inventory,
+    validate_qualified_inventory as validate_qualified_inventory,
+    validate_qualified_inventory_v3 as validate_qualified_inventory_v3,
+    _render_retained_qualified_assertions as _render_retained_qualified_assertions,
+    retained_qualified_assertions as retained_qualified_assertions,
+    retained_qualified_assertions_v3 as retained_qualified_assertions_v3,
+    _inventory_qualified_assertions as _inventory_qualified_assertions,
+    inventory_qualified_assertions as inventory_qualified_assertions,
+    inventory_qualified_assertions_v3 as inventory_qualified_assertions_v3,
+)

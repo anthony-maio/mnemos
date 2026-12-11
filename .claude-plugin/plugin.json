@@ -1,7 +1,7 @@
 {
   "name": "mnemos-memory",
-  "version": "0.6.0",
-  "description": "Biomimetic long-term memory for Claude Code with surprisal gating, mutable reconsolidation, affective routing, and sleep consolidation.",
+  "version": "0.7.0",
+  "description": "Scoped local memory with MCP tools and optional experimental memory enrichment.",
   "author": {
     "name": "Anthony Maio",
     "email": "anthony@making-minds.ai",
@@ -28,6 +28,7 @@
   "mcpServers": {
     "mnemos": {
       "command": "python",
+      "alwaysLoad": true,
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_mcp.py"
       ]

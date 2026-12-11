@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+from .retrieval_config import RetrievalConfig
 
 
 class SurprisalConfig(BaseModel):
@@ -27,11 +28,22 @@ class SurprisalConfig(BaseModel):
     threshold: float = Field(
         default=0.3,
         ge=0.0,
-        le=1.0,
+        le=2.0,
         description=(
             "Cosine distance threshold for encoding. Interactions with surprisal "
-            "score above this are stored. Default 0.3 corresponds to ~72° separation "
-            "in embedding space — a meaningful semantic shift."
+            "score above this are stored. Cosine distance ranges from 0 to 2; "
+            "0.3 corresponds to approximately 45.6 degrees. In novelty mode the "
+            "score is the judge's probability that the turn is new, so 0.3 means "
+            "reject when the judge is at least 70 percent sure nothing is new."
+        ),
+    )
+    mode: Literal["prediction", "novelty"] = Field(
+        default="prediction",
+        description=(
+            "prediction: a local model guesses the next turn and surprisal is the "
+            "cosine distance to what was said. novelty: the configured judge answers "
+            "whether the turn adds information not already in recent history or the "
+            "retrieved facts. novelty needs a judgment provider."
         ),
     )
     prediction_model: str = Field(
@@ -117,10 +129,20 @@ class AffectiveConfig(BaseModel):
         le=1.0,
         description="Weight given to affective state match in retrieval scoring.",
     )
-    classifier_model: str = Field(
-        default="llama3",
-        description="LLM model name used for emotional state classification.",
+    classifier_model: str | None = Field(
+        default=None,
+        description="Optional classifier model override; None inherits the supplied LLM provider.",
     )
+
+    @field_validator("classifier_model")
+    @classmethod
+    def validate_classifier_model(cls, value: str | None) -> str | None:
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError("Classifier model must be a nonempty model name or None")
+        return value
+
     classifier_prompt: str = Field(
         default=(
             "Analyze the emotional/cognitive state expressed in this text and score it "
@@ -159,6 +181,8 @@ class SleepConfig(BaseModel):
     - Proceduralization is optional (analogous to implicit/procedural memory
       formation from declarative experiences)
     """
+
+    extraction_mode: Literal["generated", "source_bound", "judged"] = "generated"
 
     consolidation_interval_seconds: int = Field(
         default=3600,
@@ -272,6 +296,7 @@ class SpreadingConfig(BaseModel):
         gt=0,
         description="Maximum graph traversal depth for energy propagation.",
     )
+    max_visited: int = Field(default=1000, ge=1, le=10000)
     auto_connect_threshold: float = Field(
         default=0.6,
         ge=0.0,
@@ -304,7 +329,7 @@ class SpreadingConfig(BaseModel):
         description=("Maximum number of stored chunks to load into spreading graph on startup."),
     )
     startup_auto_connect: bool = Field(
-        default=True,
+        default=False,
         description=("Whether to run graph auto-connect after startup hydration."),
     )
 
@@ -359,6 +384,58 @@ class MemoryGovernanceConfig(BaseModel):
     )
 
 
+class JudgmentConfig(BaseModel):
+    """Thresholds and batch sizes for the typed judgment paths.
+
+    Every threshold is a probability the judge reported. They are part of a
+    run's options hash, since changing one changes what gets remembered.
+    """
+
+    continuation_min_probability: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Join a unit to the previous one when p(continues) reaches this.",
+    )
+    kind_min_probability: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Retain a classified range only when p(kind) reaches this.",
+    )
+    support_min_probability: float = Field(
+        default=0.6,
+        ge=0.0,
+        le=1.0,
+        description="Treat a candidate as the same information as a target above this.",
+    )
+    conflict_min_probability: float = Field(
+        default=0.6,
+        ge=0.0,
+        le=1.0,
+        description="Treat a candidate as changing a target's subject above this.",
+    )
+    outdated_min_probability: float = Field(
+        default=0.7,
+        ge=0.0,
+        le=1.0,
+        description="Reconsolidate a stored fact only when p(outdated) reaches this.",
+    )
+    max_units_per_request: int = Field(default=40, ge=2, le=200)
+    max_ranges_per_request: int = Field(default=15, ge=1, le=100)
+    max_request_tokens: int = Field(default=60_000, ge=1_000, le=64_000)
+
+
+class ModuleConfig(BaseModel):
+    """Opt-in experiments; explicit lifecycle commands stay available when off."""
+
+    surprisal: bool = False
+    mutable_rag: bool = False
+    affective: bool = False
+    sleep: bool = False
+    spreading: bool = False
+
+
 class MnemosConfig(BaseModel):
     """
     Top-level configuration for the MnemosEngine.
@@ -368,12 +445,15 @@ class MnemosConfig(BaseModel):
 
     Example usage:
         config = MnemosConfig(
+            modules=ModuleConfig(surprisal=True, sleep=True),
             surprisal=SurprisalConfig(threshold=0.25),
             sleep=SleepConfig(consolidation_interval_seconds=1800),
         )
         engine = MnemosEngine(config=config, ...)
     """
 
+    modules: ModuleConfig = Field(default_factory=ModuleConfig)
+    retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
     surprisal: SurprisalConfig = Field(
         default_factory=SurprisalConfig,
         description="Configuration for the SurprisalGate module.",
@@ -401,6 +481,10 @@ class MnemosConfig(BaseModel):
     governance: MemoryGovernanceConfig = Field(
         default_factory=MemoryGovernanceConfig,
         description="Memory governance controls for capture, retention, and growth limits.",
+    )
+    judgment: JudgmentConfig = Field(
+        default_factory=JudgmentConfig,
+        description="Thresholds for the typed judgment paths (judged extraction, novelty).",
     )
     debug: bool = Field(
         default=False,

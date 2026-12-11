@@ -34,15 +34,52 @@ Mnemos Implementation:
 from __future__ import annotations
 
 import re
-from collections import deque
+import math
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from typing import Any
 
 from ..config import AffectiveConfig
+from ..judgment import Judge, Score, ScoreAnswer, UnavailableJudge
+from ..scopes import interaction_partition
 from ..types import CognitiveState, Interaction, MemoryChunk
 from ..utils.embeddings import EmbeddingProvider, cosine_similarity, embed_text_async
 from ..utils.llm import LLMProvider
+from ..utils.reliability import MnemosConfigurationError
 from ..utils.storage import MemoryStore
+
+AFFECTIVE_SCORES: dict[str, Score] = {
+    "valence": Score(
+        "How does the speaker feel in text, from negative to positive?",
+        (
+            "very negative: frustration, anger, distress",
+            "somewhat negative",
+            "neutral or purely technical",
+            "somewhat positive",
+            "very positive: delight, gratitude, relief",
+        ),
+    ),
+    "arousal": Score(
+        "How urgent or intense is text?",
+        (
+            "calm, routine",
+            "mild",
+            "moderate",
+            "pressing",
+            "urgent: an outage, a deadline, a blocking failure",
+        ),
+    ),
+    "complexity": Score(
+        "How much reasoning does text involve?",
+        (
+            "trivial",
+            "simple",
+            "moderate",
+            "involved",
+            "highly complex, multi-part reasoning",
+        ),
+    ),
+}
 
 
 class AffectiveRouter:
@@ -64,15 +101,29 @@ class AffectiveRouter:
         llm: LLMProvider,
         embedder: EmbeddingProvider,
         config: AffectiveConfig | None = None,
+        judge: Judge | None = None,
     ) -> None:
         self._llm = llm
+        self._judge: Judge = judge if judge is not None else UnavailableJudge()
         self._embedder = embedder
         self._config = config or AffectiveConfig()
+        self._classifier_options()
         # Running window of recent states (last N interactions)
         self._state_history: deque[CognitiveState] = deque(maxlen=10)
+        self._states: OrderedDict[tuple[str, str, str, str], deque[CognitiveState]] = OrderedDict()
         # Stats
         self._total_classified: int = 0
         self._total_retrieved: int = 0
+
+    def _classifier_options(self) -> dict[str, Any]:
+        model = self._config.classifier_model
+        if model is None:
+            return {}
+        if not getattr(self._llm, "supports_model_override", False):
+            raise MnemosConfigurationError(
+                "The classifier provider does not support a model override"
+            )
+        return {"model": model}
 
     def _build_classifier_prompt(self, content: str) -> str:
         """
@@ -86,13 +137,14 @@ class AffectiveRouter:
         """
         return self._config.classifier_prompt.format(content=content)
 
-    def _parse_state_response(self, response: str) -> CognitiveState:
+    def _parse_state_response(self, response: str) -> CognitiveState | None:
         """
         Parse the LLM's three-number response into a CognitiveState.
 
         Expected format: "valence, arousal, complexity" e.g. "-0.3, 0.8, 0.6"
 
-        Falls back gracefully to a neutral state on parse failure.
+        Returns unavailable on parse failure so callers do not attach an
+        unverified state to memory.
 
         Args:
             response: Raw LLM response string.
@@ -100,29 +152,32 @@ class AffectiveRouter:
         Returns:
             Parsed CognitiveState, or neutral state if parsing fails.
         """
+        number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+        match = re.fullmatch(
+            rf"\s*({number})\s*,\s*({number})\s*,\s*({number})\s*",
+            response,
+        )
+        if match is None:
+            return None
+
         try:
-            # Extract three numbers from the response (tolerant of extra text)
-            numbers = re.findall(r"-?\d+\.?\d*", response)
-            if len(numbers) >= 3:
-                valence = float(numbers[0])
-                arousal = float(numbers[1])
-                complexity = float(numbers[2])
-                # Clamp to valid ranges
-                valence = max(-1.0, min(1.0, valence))
-                arousal = max(0.0, min(1.0, arousal))
-                complexity = max(0.0, min(1.0, complexity))
-                return CognitiveState(
-                    valence=valence,
-                    arousal=arousal,
-                    complexity=complexity,
-                )
-        except (ValueError, IndexError):
-            pass
+            valence, arousal, complexity = (float(value) for value in match.groups())
+        except ValueError:
+            return None
+        if not all(math.isfinite(value) for value in (valence, arousal, complexity)):
+            return None
 
-        # Default: neutral state
-        return CognitiveState(valence=0.0, arousal=0.5, complexity=0.5)
+        # Clamp to valid ranges
+        valence = max(-1.0, min(1.0, valence))
+        arousal = max(0.0, min(1.0, arousal))
+        complexity = max(0.0, min(1.0, complexity))
+        return CognitiveState(
+            valence=valence,
+            arousal=arousal,
+            complexity=complexity,
+        )
 
-    async def classify_state(self, interaction: Interaction) -> CognitiveState:
+    async def classify_state(self, interaction: Interaction) -> CognitiveState | None:
         """
         Classify the emotional/cognitive state of an interaction.
 
@@ -137,20 +192,60 @@ class AffectiveRouter:
             A CognitiveState representing the emotional/cognitive context.
         """
         self._total_classified += 1
-        prompt = self._build_classifier_prompt(interaction.content)
+        if self._judge.provider != "unavailable":
+            state = await self._judge_state(interaction)
+        else:
+            prompt = self._build_classifier_prompt(interaction.content)
+            try:
+                response = await self._llm.predict(prompt, **self._classifier_options())
+                state = self._parse_state_response(response)
+            except Exception:
+                state = None
 
-        try:
-            response = await self._llm.predict(prompt)
-            state = self._parse_state_response(response)
-        except Exception:
-            state = CognitiveState(valence=0.0, arousal=0.5, complexity=0.5)
-
-        # Update state history (deque handles maxlen automatically)
-        self._state_history.append(state)
-
+        if state is not None:
+            self._remember_state(interaction, state)
         return state
 
-    def tag_chunk(self, chunk: MemoryChunk, state: CognitiveState) -> MemoryChunk:
+    async def _judge_state(self, interaction: Interaction) -> CognitiveState | None:
+        """Three Score questions; the answer is already a weighted position."""
+        try:
+            judgment = await self._judge.ask(
+                {"text": interaction.content, "role": interaction.role},
+                AFFECTIVE_SCORES,
+                purpose="classify_state",
+                model=self._config.classifier_model,
+            )
+        except Exception:
+            return None
+        valence = judgment.answers["valence"]
+        arousal = judgment.answers["arousal"]
+        complexity = judgment.answers["complexity"]
+        if not all(isinstance(a, ScoreAnswer) for a in (valence, arousal, complexity)):
+            return None
+        assert isinstance(valence, ScoreAnswer)
+        assert isinstance(arousal, ScoreAnswer)
+        assert isinstance(complexity, ScoreAnswer)
+        return CognitiveState(
+            valence=valence.scaled(-1.0, 1.0, 5),
+            arousal=arousal.scaled(0.0, 1.0, 5),
+            complexity=complexity.scaled(0.0, 1.0, 5),
+        )
+
+    def record_state(self, interaction: Interaction, state: CognitiveState) -> None:
+        """Adopt a state judged elsewhere (for example alongside classification)."""
+        self._total_classified += 1
+        self._remember_state(interaction, state)
+
+    def _remember_state(self, interaction: Interaction, state: CognitiveState) -> None:
+        # Update state history (deque handles maxlen automatically)
+        self._state_history.append(state)
+        partition = interaction_partition(interaction.metadata)
+        self._states.setdefault(partition, deque(maxlen=10)).append(state)
+        self._states.move_to_end(partition)
+        while len(self._states) > 256:
+            self._states.popitem(last=False)
+
+    def tag_chunk(self, chunk: MemoryChunk, state: CognitiveState | None) -> MemoryChunk:
         """
         Attach a CognitiveState to a MemoryChunk (amygdala tagging).
 
@@ -164,7 +259,16 @@ class AffectiveRouter:
         Returns:
             The modified chunk (mutated in-place and returned).
         """
+        if state is None:
+            chunk.cognitive_state = None
+            chunk.cognitive_state_status = "provider_unavailable"
+            chunk.metadata["cognitive_state_status"] = "provider_unavailable"
+            chunk.metadata.pop("cognitive_state", None)
+            return chunk
+
         chunk.cognitive_state = state
+        chunk.cognitive_state_status = "measured"
+        chunk.metadata["cognitive_state_status"] = "measured"
         chunk.metadata["cognitive_state"] = {
             "valence": state.valence,
             "arousal": state.arousal,
@@ -260,7 +364,7 @@ class AffectiveRouter:
 
         # Embed the query
         if query_embedding is None:
-            query_embedding = await embed_text_async(self._embedder, query)
+            query_embedding = await embed_text_async(self._embedder, query, role="query")
 
         if candidates is None:
             # Fetch a larger candidate pool for re-ranking
@@ -283,7 +387,7 @@ class AffectiveRouter:
         scored.sort(key=lambda x: x[0], reverse=True)
         return [chunk for _, chunk in scored[:top_k]]
 
-    def get_current_state(self) -> CognitiveState:
+    def get_current_state(self, metadata: dict[str, Any] | None = None) -> CognitiveState:
         """
         Return the most recent cognitive state from history.
 
@@ -292,11 +396,12 @@ class AffectiveRouter:
         Returns:
             The last classified CognitiveState, or neutral defaults.
         """
-        if self._state_history:
-            return self._state_history[-1]
+        history = self._states.get(interaction_partition(metadata or {}), ())
+        if history:
+            return history[-1]
         return CognitiveState(valence=0.0, arousal=0.5, complexity=0.5)
 
-    def get_average_state(self) -> CognitiveState:
+    def get_average_state(self, metadata: dict[str, Any] | None = None) -> CognitiveState:
         """
         Compute the average cognitive state across the history window.
 
@@ -306,14 +411,15 @@ class AffectiveRouter:
         Returns:
             Averaged CognitiveState across history.
         """
-        if not self._state_history:
+        history = self._states.get(interaction_partition(metadata or {}), ())
+        if not history:
             return CognitiveState(valence=0.0, arousal=0.5, complexity=0.5)
 
-        n = len(self._state_history)
+        n = len(history)
         return CognitiveState(
-            valence=sum(s.valence for s in self._state_history) / n,
-            arousal=sum(s.arousal for s in self._state_history) / n,
-            complexity=sum(s.complexity for s in self._state_history) / n,
+            valence=sum(s.valence for s in history) / n,
+            arousal=sum(s.arousal for s in history) / n,
+            complexity=sum(s.complexity for s in history) / n,
         )
 
     def get_stats(self) -> dict[str, Any]:
@@ -324,6 +430,16 @@ class AffectiveRouter:
             "total_classified": self._total_classified,
             "total_retrieved": self._total_retrieved,
             "history_length": len(self._state_history),
+            "classifier": {
+                "model": (
+                    self._config.classifier_model
+                    if self._config.classifier_model is not None
+                    else getattr(self._llm, "model", None)
+                ),
+                "selection": (
+                    "override" if self._config.classifier_model is not None else "provider_default"
+                ),
+            },
             "current_state": {
                 "valence": round(current.valence, 3),
                 "arousal": round(current.arousal, 3),

@@ -6,11 +6,18 @@ from .embeddings import (
     EmbeddingProvider,
     OllamaEmbeddingProvider,
     OpenAIEmbeddingProvider,
+    PrefixEmbeddingProvider,
     SimpleEmbeddingProvider,
     cosine_distance,
     cosine_similarity,
 )
-from .llm import LLMProvider, MockLLMProvider, OllamaProvider, OpenAIProvider
+from .llm import (
+    LLMProvider,
+    MockLLMProvider,
+    OllamaProvider,
+    OpenAIProvider,
+    UnavailableLLMProvider,
+)
 from .reliability import (
     MnemosConfigurationError,
     MnemosError,
@@ -26,11 +33,13 @@ __all__ = [
     "SimpleEmbeddingProvider",
     "OllamaEmbeddingProvider",
     "OpenAIEmbeddingProvider",
+    "PrefixEmbeddingProvider",
     "cosine_similarity",
     "cosine_distance",
     # LLM
     "LLMProvider",
     "MockLLMProvider",
+    "UnavailableLLMProvider",
     "OllamaProvider",
     "OpenAIProvider",
     # Reliability

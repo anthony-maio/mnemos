@@ -233,7 +233,7 @@ provider = "openrouter"
 
 
 def test_persistent_env_fallback_resolves_registry_references_without_process_env(
-    monkeypatch, tmp_path: Path
+    monkeypatch, tmp_path: Path, real_persistent_env: None
 ) -> None:
     config_path = tmp_path / "mnemos.toml"
     config_path.write_text(
@@ -319,6 +319,39 @@ base_url = "https://openrouter.ai/api/v1"
     assert "router-key" not in text
     assert "api_key" not in text
     assert 'provider = "openrouter"' in text
+
+
+def test_import_existing_setup_reads_claude_code_profile(tmp_path: Path) -> None:
+    import json
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".mcp.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "mnemos": {
+                        "command": "mnemos-mcp",
+                        "env": {
+                            "MNEMOS_USER_PROFILE_ID": "selected-profile",
+                            "MNEMOS_LLM_MODEL": "configured-model",
+                        },
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    imported = import_existing_setup(
+        env={},
+        cwd=project,
+        home=tmp_path / "home",
+        global_config_path=tmp_path / "settings.toml",
+    )
+    assert imported.settings.onboarding.user_profile_id == "selected-profile"
+    assert imported.settings.llm.model == "configured-model"
+    assert "claude-code" in imported.sources
+    assert "claude-desktop" not in imported.sources
 
 
 def test_import_existing_setup_reads_codex_host_config(tmp_path: Path) -> None:

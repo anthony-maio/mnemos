@@ -1,5 +1,27 @@
 # Retrieval Benchmarking
 
+## Current local-memory evaluation
+
+The unreleased managed-service evaluation lives in [benchmarks/local_memory](../benchmarks/local_memory/README.md). It separates development from 200 held-out synthetic sessions and compares baseline, full, and five single-module ablations with three repetitions. Model/dataset/code identities, raw failures, missing judgments, and uncertainty belong in every result. Human scenario acceptance and native-host behavior are separate gates.
+
+See archived [validation progress](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-16/progress.md) and [10,000-fact performance](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-16/performance-10k.md) on `archive/2026-12-10-experiments-and-validation`. The older harness below is a reproduction/development tool. Its mock/simple-provider results and production_replacement field do not establish production readiness. Its default unscoped baseline is unsuitable for a fair quality comparison with scoped retrieval.
+
+The corrected real-model run measured warm recall p95 at 1,088.094 ms against
+the unchanged 500 ms gate. A later [SQLite write-stage follow-up](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-17/retrieval-commit-profile-v1/README.md)
+measured 33 five-fact updates on a separate 10,000-fact fixture: total p95
+86.372 ms, almost entirely commit, with WAL/FULL preserved. It did not reproduce
+the earlier metadata tail and does not replace the failed end-to-end result.
+
+The `heldout_run`, `module_mechanism_run`, and `lifecycle_target_smoke`
+modules accept `--think false`, `--think true`, or a model-supported level
+(`low`, `medium`, `high`, `max`). Omit the option to preserve the Ollama model's
+default. An explicitly selected mode is part of the recorded generation
+options and provenance fingerprint. Use new output and work directories when
+changing it; checkpoints from different modes cannot be combined. This option
+does not change the default model, dataset, labels, or acceptance thresholds.
+
+## Historical harness
+
 Mnemos ships a benchmark harness via `mnemos-benchmark` to measure retrieval quality and latency across retrieval modes and local store implementations.
 
 ## Metrics
@@ -20,19 +42,36 @@ a large effect on p95.
 mnemos-benchmark --stores memory,sqlite --retrievers baseline,engine --top-k 5
 ```
 
-Copy-paste-safe contributor command for the shipped trust gate:
+Copy-paste-safe contributor command for the 0.7 deterministic CI regression gate (scope isolation + latency parity + explicit correction/forget contracts):
 
 ```bash
 MNEMOS_LLM_PROVIDER=mock MNEMOS_EMBEDDING_PROVIDER=simple \
 mnemos-benchmark --stores memory,sqlite --retrievers baseline,engine \
-  --dataset-pack claim-driving --top-k 1 --repetitions 2 --enforce-production-gate
+  --dataset-pack scope-isolation --top-k 1 --repetitions 2 \
+  --engine-relevance-floor 0.0 --enforce-production-gate
 ```
+
+The historical 0.6 `claim-driving` pack (`contradiction-update-v1`, `preference-drift-v1`, `cross-project-scope-v1`) remains available for historical reproduction, but 0.7 deliberately replaced un-reconciled recency guessing with explicit versioned corrections (`mnemos_correct`) and source-bound reconciliation. Real-model retrieval quality and no-answer abstention remain separate real-model evaluation gates.
 
 Retriever modes:
 - `baseline`: direct vector retrieval from the store (`store.retrieve`)
 - `engine`: full Mnemos retrieval path (`MnemosEngine.retrieve`)
 
 `baseline` is intentionally scope-agnostic by default so scoped retrieval value is visible in cross-project benchmarks. To make baseline scope-aware for strict apples-to-apples runs, pass `--baseline-scope-aware`.
+
+New runs assign observations in dataset order, one second apart. The CLI shares
+one UTC anchor across retrievers, stores and repetitions and records it under
+`chronology`, with policy `dataset_order_1s_v1`. Programmatic comparisons should
+pass the same timezone-aware `observation_end` to each run. This removes clock
+resolution and ingestion speed from the synthetic old/new ordering. Dataset
+order is a fixture assumption, not inferred chronology for real documents.
+
+Timestamp assignment is included in ingestion, outside retrieval timing.
+Engine `ingest_seconds` now stops before query execution, matching the baseline
+measurement boundary. Previously it also included retrieval. Preserve existing
+reports as recorded; do not relabel or regrade them using these changes. New
+results need their own source/data bindings. This legacy harness does not replace
+the separate accepted-fact snapshot, answer-support or native-latency evaluations.
 
 The report includes a `comparisons` section with per-store deltas:
 - `delta_engine_minus_baseline.recall_at_k`

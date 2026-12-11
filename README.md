@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/readme-hero.svg" alt="Mnemos - reliable scoped memory for coding agents" width="100%">
+  <img src="docs/assets/readme-hero.svg" alt="Mnemos - scoped memory for coding agents" width="100%">
 </p>
 
 <h1 align="center">mnemos</h1>
 
 <p align="center">
   <strong>Local-first memory for coding agents that keeps project, workspace, and global context separate.</strong><br />
-  Mnemos plugs into Claude Code and other MCP hosts, rewrites stale facts instead of appending forever, and compacts raw agent history into durable memory.
+  Store an explicit project fact, restart the local service, and inspect the same record through the CLI or MCP. Automatic enrichment remains experimental.
 </p>
 
 <p align="center">
@@ -28,44 +28,94 @@
 
 Mnemos is a local-first memory layer for coding agents. The v1 target is straightforward:
 
-- safe scoped memory for solo agent workflows
+- scoped memory for solo agent workflows
 - persistent local storage that survives restarts
 - MCP compatibility for Claude Code, Claude Desktop, generic MCP hosts, and documented Codex setup
-- biomimetic memory modules under the hood so retrieval stays compact and adaptive instead of append-only
+- optional biomimetic memory modules for research comparisons
 
 This is not a hosted memory platform, team memory system, or remote sync product in v1.
 
 ---
 
-## Public Beta
+## Current release posture
 
-Mnemos is now in broad public beta. The core engine and onboarding control plane are ready for real coding-agent usage, and the intended setup path is:
+`0.7.0` is the local-first explicit-memory release on GitHub and [PyPI (`mnemos-memory`)](https://pypi.org/project/mnemos-memory/).
 
-1. `pip install "mnemos-memory[mcp]"`
+Use `0.7.0` for durable, scoped explicit storage, source inspection, expected-version correction, forget suppression across restart/replay, and scoped recall over SQLite and MCP. Automatic extraction and biomimetic modules (`surprisal`, `mutable_rag`, `affective`, `sleep`, `spreading`) remain off by default and explicitly experimental opt-in until fresh held-out benchmarks establish a quality advantage.
+
+| Area | Verified state |
+| --- | --- |
+| Explicit local memory (`0.7.0`) | Single-writer SQLite WAL service, scoped project/profile isolation, durable outbox/replay, batched recall (`get_many`), source provenance preservation/cleanup, and full CI across Python 3.10, 3.11, and 3.12 (including scope-isolation benchmark gate, MCP smoke checks, and installed-wheel verification). |
+| Experimental modules | Off by default (`ModuleConfig` defaults all `False`). Enabling a model provider does not turn on automatic extraction, reconsolidation, state scoring, or graph retrieval. |
+| Answer support | No evaluated configuration meets the held-out answer-support quality and latency targets yet; related text and a retrieved source ID do not establish a supported answer. |
+| Capture | Durable queued status and completed fact storage are distinct. Check the original job before reporting completion; the 100 ms complete-capture target remains unmet. |
+| Historical validation archive | Raw historical benchmark/validation captures (~95 MB) are preserved on branch `archive/2026-12-10-experiments-and-validation` rather than shipped on `master`. |
+
+[Current readiness and exact evidence](docs/validation/current-readiness.md) distinguish verified runtime behavior from open evaluation work. The [historical evidence log](docs/validation/development-history-through-2026-11-08.md) preserves earlier scores and artifact bindings. See the [functional local memory guide](docs/functional-local-memory.md) for behavior and limitations.
+
+The intended setup path is:
+
+1. Install the development checkout using the Quick Start below.
 2. `mnemos ui`
-3. Choose a provider and review the local SQLite path
-4. Apply Claude Code, Cursor, or Codex config from the UI
-5. Run the built-in smoke check before daily use
+3. Start on the **Starter SQLite** preset and review the local SQLite path
+4. Enable each project with a stable profile identity
+5. Apply Claude Code, Cursor, or Codex config from the UI
+6. Run the built-in smoke check before daily use
+
+For a first evaluation:
+
+- start with **Starter SQLite**
+- run the isolated restart example before connecting a real project
+- review the host-specific evidence and its tested source version in the compatibility matrix
+
+After saving the profile, enable the current repository explicitly:
+
+```bash
+mnemos enable-project --path . --profile anthony-local
+mnemos doctor
+```
+
+The MCP and CLI paths use one authenticated loopback service. A committed event can still have a pending processing job. Check maintenance and job status before assuming that a durable fact exists. Configure a local Ollama model explicitly for cognition; the mock provider is for development and deterministic tests.
 
 If you are coming from an env-var or hand-edited MCP config setup, use the UI's **Import Existing Setup** action first.
 
-Manual env-var setup is still supported for advanced users, but it is no longer the primary onboarding path. This beta is meant for real users and real workflows, but it is still a beta: use it, stress it, and report where setup, retrieval quality, or host behavior breaks down.
+Manual env-var setup is still supported for advanced users, but it is no longer the primary onboarding path. This beta is meant for real workflows, but it is still a beta: use it, stress it, and report where setup, retrieval quality, or host behavior breaks down.
 
 ---
 
 ## Quick Start
 
+This installs the exact development source used for the latest private package smoke check. It does not upgrade the separately configured pilot or establish release readiness.
+
+Use Python 3.10 or newer and Git. Start in a fresh virtual environment. Clone the development branch without downloading historical LFS captures, then install the checkout:
+
 ```bash
-pip install "mnemos-memory[mcp]"
+git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false clone --depth 1 --branch wt/backup-20261108-delivery https://github.com/anthony-maio/mnemos.git mnemos-preview
+git -C mnemos-preview fetch --depth 1 origin 9c326cbc239e41581b7754b1035bb897c281e42a
+git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false -C mnemos-preview checkout --detach FETCH_HEAD
+python -m pip install "./mnemos-preview[mcp]"
+python mnemos-preview/examples/restart_recall.py --output restart-recall.json
+```
+
+The example creates two disposable Git repositories and an isolated config, scope registry, database, and service. It stores a synthetic project convention, waits for the durable job, stops the service, starts a new process, and recalls and inspects the same fact through both CLI and real MCP stdio. It also verifies that the second project sees no fact. It stops its service and removes its temporary state on exit.
+
+The [public example page](https://mnemos.making-minds.ai/examples/restart-recall/) preserves the earlier `7d5fc277` check and captured result. The commands above select the newer `9c326cbc` runtime. Both are development evaluations, not release recommendations.
+
+FastEmbed downloads `BAAI/bge-small-en-v1.5` on first use (about 100 MB). Subsequent embeddings run locally. This verifies explicit persistence and scope isolation; it does not measure retrieval quality, automatic extraction, or native host behavior.
+
+For a persistent setup, review the **Starter SQLite** profile and provider choices in the local UI:
+
+```bash
 mnemos ui
 ```
 
 What the control plane gives you:
 
+- opinionated presets: **Starter SQLite** for the shipped path and **Stable Memory** for recall-gated consolidation
 - canonical config in `mnemos.toml`
 - optional project override in `.mnemos/mnemos.toml`
-- guided host setup for Claude Code, Cursor, and Codex
-- health checks, smoke checks, and a light memory viewer with chunk details
+- guided host setup for Claude Code, Cursor, and Codex with honest support tiers
+- health checks, smoke checks, consolidation feedback, and a memory viewer with chunk details
 
 Inspectability entry points:
 
@@ -81,6 +131,22 @@ Feedback review loop:
 - export events for offline eval work with `mnemos-cli feedback-export --format jsonl --output feedback-events.jsonl`
 
 For advanced/manual setup, see [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md).
+
+### Runtime identity variables
+
+The managed service resolves host identity from the local registry. Set these for a manual MCP client or an adapter process:
+
+```text
+MNEMOS_USER_PROFILE_ID   registered local profile (required)
+MNEMOS_PROJECT_ROOT      project root; defaults to the process cwd
+MNEMOS_SCOPE_REGISTRY    optional path to the persisted scope registry
+MNEMOS_WORKSPACE_ID      registered workspace membership, when used
+MNEMOS_SESSION_ID        host session identity; otherwise a process UUID is used
+MNEMOS_HOST              codex, claude-code, hermes, or manual
+MNEMOS_RUNTIME_DESCRIPTOR  private loopback service descriptor path
+```
+
+Unknown or disabled projects fail closed. An explicit scope ID must match the registry identity. A folder name is never used as a shared default identity.
 
 ---
 
@@ -108,21 +174,24 @@ What curator should skip:
 If you want "memory exists somewhere in the background," Claude's built-in path may be enough. If you want scoped, local, inspectable continuity across coding sessions, Mnemos is the point.
 
 See the side-by-side writeup at [docs/demos/claude-code-continuity.md](docs/demos/claude-code-continuity.md).
+For the 0.7.0 product shell, see [docs/demos/first-run-setup.md](docs/demos/first-run-setup.md) and [docs/demos/inspectability-consolidation.md](docs/demos/inspectability-consolidation.md).
 
 ---
 
 ## Why The Architecture Is Different
 
-Most agent memory tools either keep too much raw transcript or append contradictory facts forever. Mnemos uses a different design:
+The research modules explore the following mechanisms. These are design hypotheses, not established quality improvements:
 
-- **Reconstructive, not reproductive** — every recall rewrites the trace with current context
-- **Recall-gated plasticity** — long-term consolidation prefers facts that can be re-instated from multiple episodic traces
-- **Surprisal-gated** — the brain only encodes events that violate predictions
-- **State-dependent** — fear retrieves fear, urgency retrieves crisis solutions
-- **Lossy by design** — sleep compresses episodic logs into semantic abstractions and discards the rest
-- **Associative** — remembering "server" pre-activates "AWS," "downtime," and "nginx" before you ask
+- **Reconsolidation**: proposed revisions can be evaluated against existing facts. The managed service does not silently rewrite a fact on every recall.
+- **Recall-gated plasticity**: optional consolidation checks whether facts can be reinstated from episodic traces.
+- **Surprisal gating**: an optional encoding policy scores novelty.
+- **State-dependent scoring**: an optional router incorporates measured cognitive-state similarity.
+- **Consolidation**: experimental extraction proposes durable facts from captured evidence.
+- **Associative retrieval**: optional graph traversal supplies related candidates.
 
-mnemos implements these mechanisms as composable Python modules. They can be used independently or composed through `MnemosEngine`, but the product promise is narrower than the research inspiration: reliable scoped memory for agent workflows.
+The direct Python examples below illustrate individual mechanisms. Their development fixtures do not establish managed-service behavior or a biomimetic quality advantage. The verified preview workflow is explicit scoped memory with these modules disabled.
+
+In this development branch, all five module switches default to `false`. Selecting a model provider does not enable them. Existing explicit settings still apply. See [experimental module settings](docs/experimental-modules.md) for opt-in configuration and the upgrade behavior.
 
 ---
 
@@ -145,8 +214,8 @@ mnemos implements these mechanisms as composable Python modules. They can be use
                     │   │  config   │          │    setup     │           │
                     │   └───────────┘          └──────────────┘           │
                     │                                                     │
-                    │   Energy decays 20% per hop. Nodes above 0.3       │
-                    │   threshold are returned — surfacing associative    │
+                    │   Energy decays by the configured rate per hop.     │
+                    │   Bounded nodes above threshold join the result.    │
                     │   context that vector search alone would miss.      │
                     └─────────────────────────────────────────────────────┘
 ```
@@ -155,16 +224,19 @@ mnemos implements these mechanisms as composable Python modules. They can be use
 
 > *Inspired by Friston's Active Inference / Predictive Processing: the brain encodes only prediction errors, not the expected.*
 
-A fast LLM continuously predicts the user's next intent. When a new input arrives, mnemos computes the cosine distance between the prediction embedding and the actual input embedding. Low divergence (expected input) → discarded. High divergence (genuine surprise) → stored with a salience weight proportional to the prediction error.
+A fast LLM continuously predicts the user's next intent. When a new input arrives, mnemos computes the cosine distance between the prediction embedding and the actual input embedding. Low divergence is discarded. High divergence is stored with a salience weight proportional to the prediction error. A cosine distance of 0.3 corresponds to about 45.6 degrees.
 
-This eliminates context bloat at the ingestion layer. A routine "sounds good" never touches long-term memory. "My production database just corrupted" gets maximum salience.
+This module is intended to filter low-information inputs. The actual decision depends on the configured model and threshold; the current evaluations do not justify a general noise-reduction claim.
+
+With a judgment provider configured (see "Typed judgment" under Configuration), `SurprisalConfig(mode="novelty")` replaces the prediction with one direct question: does this turn add information not already in recent history or the retrieved facts? The judge's probability is the surprisal score, so the same threshold applies. The default stays `prediction`.
 
 ```python
 from mnemos import MnemosEngine, MnemosConfig, SurprisalConfig, Interaction
 
 engine = MnemosEngine(
     config=MnemosConfig(
-        surprisal=SurprisalConfig(threshold=0.3)  # ~72° in embedding space
+        modules={"surprisal": True},
+        surprisal=SurprisalConfig(threshold=0.3)  # cosine distance
     )
 )
 
@@ -268,10 +340,10 @@ Vector search is a point-in-space lookup. It retrieves exact mathematical matche
                          node: "Ubuntu 22.04 server config"
                               │(0.64)
                               ▼
-                         node: "nginx reverse proxy setup"  ← threshold: 0.3 ✓
+                         node: "nginx reverse proxy setup"  <- threshold: 0.3
                               │(0.51)
                               ▼
-                         node: "old nginx config"           ← threshold: 0.3 ✓
+                         node: "old nginx config"           <- threshold: 0.3
 ```
 
 ```python
@@ -293,7 +365,7 @@ sa = SpreadingActivation(
 
 > **Note:** The PyPI package is `mnemos-memory` but the import name is just `import mnemos`.
 
-Zero external dependencies are required for experimentation. The default configuration uses `MockLLMProvider` and `SimpleEmbeddingProvider`, which are appropriate for demos and tests, not production retrieval quality.
+The development configuration uses `MockLLMProvider` and `SimpleEmbeddingProvider`, which are appropriate for demos and tests, not production retrieval quality. The supported local runtime path is SQLite with an explicitly configured provider.
 
 ### Python API
 
@@ -325,7 +397,7 @@ mnemos-cli consolidate
 mnemos-cli stats
 ```
 
-**With Ollama (recommended for local production use):**
+**With Ollama (experimental local cognition):**
 
 ```bash
 pip install 'mnemos-memory[ollama]'
@@ -336,7 +408,7 @@ from mnemos import MnemosEngine, MnemosConfig
 from mnemos.utils import OllamaProvider, SQLiteStore
 
 engine = MnemosEngine(
-    config=MnemosConfig(),
+    config=MnemosConfig(modules={"surprisal": True, "sleep": True}),
     llm=OllamaProvider(model="llama3"),
     store=SQLiteStore(db_path="memory.db"),
 )
@@ -376,33 +448,34 @@ This repository now includes a native Claude Code plugin package (`.claude-plugi
 /plugin install mnemos-memory@mnemos-marketplace
 ```
 
-On first run, the plugin bootstraps a local virtual environment under `.claude-plugin/.venv`, installs Mnemos with MCP extras, and launches the MCP server over stdio.
+On first MCP startup, the plugin creates a local virtual environment under `.claude-plugin/.venv` and installs Mnemos with MCP extras. The MCP server owns installation. All five lifecycle hooks use that runtime when it is ready; otherwise they report a skip without installing or blocking the host. A skip is not a completed capture.
+
+Set `MNEMOS_PLUGIN_PYTHON` to an existing Mnemos interpreter path or a command resolved from the configured PATH. Explicit paths and virtual-environment symlinks are preserved. Bootstrap diagnostics go to stderr so stdout remains available for the protocol. See [Python selection for plugin servers and hooks](docs/plugin-runtime-python.md) for missing-runtime behavior.
 It also ships Claude Code subagents for the default Mnemos workflow:
 - `mnemos-recall` to pull scoped repo memory before substantial work
 - `mnemos-curator` to keep only durable facts after meaningful work
 
-Default plugin behavior:
-- persistent SQLite memory store at `.claude-plugin/mnemos.db`
-- automatic provider selection:
- - `openclaw` if `MNEMOS_OPENCLAW_API_KEY` exists
- - otherwise `openai` if `MNEMOS_OPENAI_API_KEY` exists
- - otherwise `ollama` if `MNEMOS_OLLAMA_URL` exists
- - otherwise `mock`
-- embedding provider inferred from the selected LLM provider unless explicitly overridden
+The plugin uses the same configuration and persistent SQLite location as the managed service. It preserves explicit environment settings, including `MNEMOS_CONFIG_PATH`; an API key alone does not select a cloud provider. Configure the service, select a real cognition provider, and enable the project through [local-memory setup](docs/functional-local-memory.md). Installing the plugin by itself does not establish a ready memory service. Existing databases under `.claude-plugin/mnemos.db` are not moved automatically; configure their path explicitly if that is the store you intend to use.
 
 If you apply Claude host integration from the control plane, Mnemos also installs user-level agent files under `~/.claude/agents/` so these recall and curator workflows are available immediately in Claude Code.
 
-The server exposes eight tools:
+The managed service exposes these tools:
 
 | Tool | Description |
 |------|-------------|
-| `mnemos_store` | Process a memory through the full pipeline (surprisal gate → affective tagging → graph), with optional `scope` + `scope_id` |
-| `mnemos_retrieve` | Retrieve with spreading activation + emotional re-ranking + reconsolidation, with scoped filtering (`current_scope`, `scope_id`, `allowed_scopes`) |
+| `mnemos_store` | Remember an explicit user assertion (role defaults to `user`) and return its durable event or processing-job status |
+| `mnemos_capture` | Accept attributed evidence for service-owned processing; role defaults to `assistant`, so a model's own report is never stored as the user's words |
+| `mnemos_retrieve` | Retrieve versioned facts from the scoped baseline candidate set (`current_scope`, `scope_id`, `allowed_scopes`) |
+| `mnemos_feedback` | Record a scoped helpful, not-helpful, or missed-memory outcome |
 | `mnemos_consolidate` | Trigger sleep consolidation: episodic buffer → semantic long-term memory |
-| `mnemos_forget` | Delete a specific memory by ID |
-| `mnemos_stats` | System-wide statistics across all modules |
+| `mnemos_job_status` | Inspect the status and result of a durable processing job |
+| `mnemos_correct` | Apply an expected-version correction to a stored fact |
+| `mnemos_forget` | Apply an expected-version suppression to a stored fact |
+| `mnemos_forget_preview` | Review related facts and sources; pass the inspected `fact.version` as the required `expected_version` |
+| `mnemos_forget_related` | Apply a complete preview's unchanged preconditions and explicitly reviewed fact/source selections |
+| `mnemos_stats` | Report service health and scoped store statistics |
 | `mnemos_health` | Profile readiness and dependency diagnostics |
-| `mnemos_inspect` | Full details on a specific memory chunk |
+| `mnemos_inspect` | Inspect a fact and its evidence using `fact_id`; the legacy `chunk_id` name is also supported |
 | `mnemos_list` | List all stored memories |
 
 Readiness check:
@@ -558,9 +631,9 @@ Once configured, you can tell your agent:
 "Forget the memory about the old server IP."
 ```
 
-The agent's memory now filters the mundane, tags emotional context, updates stale facts on recall, and compresses session logs into lasting knowledge — automatically.
+The agent's memory can filter mundane input, tag emotional context, update stale facts through versioned corrections, and compress captured sessions into lasting knowledge. Automatic processing depends on an enabled project, a reachable configured provider, and successful durable maintenance.
 
-For deterministic Claude Code auto-memory, use the shipped hook config at [docs/claude-code-hooks.json](docs/claude-code-hooks.json). It auto-ingests user prompts and high-signal tool failures via `mnemos-cli autostore-hook`, then consolidates on `PreCompact`/`Stop`.
+For Claude Code command-hook wiring, use the current host integration in [hooks/hooks.json](hooks/hooks.json). It sends documented lifecycle events and transcript deltas through the service client. The unreleased local-memory worktree has native Claude capture and restart evidence, and native Codex evidence using generated hook configuration. Hermes has installed-provider and WSL bridge checks, but its native model turn did not complete. These are bounded checks, not the complete cross-host lifecycle matrix. See the [implementation status](docs/validation/2026-09-16/implementation-status.md).
 
 Memory writes now pass through a shared safety firewall across ingestion, reconsolidation, and sleep consolidation. Configure with:
 - `MNEMOS_MEMORY_SAFETY_ENABLED` (`true` by default)
@@ -649,6 +722,7 @@ from mnemos.config import (
 )
 
 config = MnemosConfig(
+    modules={"surprisal": True, "sleep": True, "spreading": True},
     surprisal=SurprisalConfig(threshold=0.25),
     sleep=SleepConfig(consolidation_interval_seconds=1800),
     spreading=SpreadingConfig(decay_rate=0.15, max_hops=4),
@@ -678,6 +752,39 @@ engine = MnemosEngine(config=config)
 | `SpreadingConfig` | `activation_threshold` | `0.3` | Minimum energy for a node to be included in results. |
 | `SpreadingConfig` | `max_hops` | `3` | Maximum graph traversal depth. |
 | `SpreadingConfig` | `auto_connect_threshold` | `0.6` | Minimum cosine similarity for auto-connecting new nodes. |
+| `SurprisalConfig` | `mode` | `prediction` | `novelty` asks the configured judge whether the turn is new instead of predicting the next turn. |
+| `SleepConfig` | `extraction_mode` | `generated` | `generated` (model writes facts), `source_bound` (model selects source spans), or `judged` (the judge classifies spans and relations; needs a judgment provider). |
+| `RetrievalConfig` | `query_state_source` | `classify` | Where the biomimetic profile gets the query's cognitive state: `classify` (a model call per query), `recent_state` (the partition's last encoded state, no call; chosen automatically for a hosted judge), or `none`. |
+| `JudgmentConfig` | `kind_min_probability` | `0.5` | Retain a judged span only when the judge's probability for its kind reaches this. Other thresholds: `continuation_min_probability`, `support_min_probability`, `conflict_min_probability`, `outdated_min_probability`. |
+
+### Typed judgment (optional)
+
+Most of what mnemos asks a model to do on the capture path is a decision, not a paragraph: which spans of a message are durable, which kind each one is, whether a new statement repeats, changes, or contradicts an existing fact, how urgent a turn is. A judgment provider answers exactly those questions with typed answers (yes/no, one of N options, a position on a scale) and calibrated probabilities, and never generates text. The retained memory is always a verbatim slice of what was said.
+
+Two backends:
+
+- `typesafe`: TypeSafe's Jev, a hosted model built for this. Firewall-filtered transcript spans and existing fact text leave the machine; the write firewall runs before every request and a cloud judge cannot be constructed without it. It is an explicit opt-in, never a fallback, and never chosen by setup on its own.
+- `ollama`: the same questions answered by a local model through structured output. Probabilities are mostly one option at 1.0, so confidence-based routing carries less information, but it runs offline and lets the two be compared on identical questions.
+
+```toml
+# ~/.config/Mnemos/mnemos.toml (global config; provider keys are global-only)
+[judgment]
+provider = "typesafe"        # none (default), typesafe, or ollama
+model = "jev-latest"
+
+[providers.typesafe]
+api_key = "..."              # or MNEMOS_TYPESAFE_API_KEY
+
+[sleep]
+extraction_mode = "judged"   # classification and reconciliation through the judge
+
+[runtime]
+surprisal_mode = "novelty"   # one yes/no question instead of next-turn prediction
+```
+
+With `judgment.provider` set, the affective router and mutable-RAG reconsolidation also use the judge, and a judged capture judges affect alongside classification so it makes no second call. `mnemos health --probe` sends one tiny question and records the model version the service answers with. The generated and source-bound extraction modes, next-turn prediction, and every other local path are unchanged and remain the defaults.
+
+The spike that motivated this is recorded under `docs/validation/2026-09-22/typesafe-spike-v1` and `-v2`: on the 46-case classification fixture, Jev matched the earlier local run's presence agreement with a 390 ms median per request and about $0.004 for the whole fixture.
 
 ### MCP Server Environment Variables
 
@@ -690,12 +797,17 @@ engine = MnemosEngine(config=config)
 | `MNEMOS_OPENAI_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
 | `MNEMOS_OPENCLAW_API_KEY` | — | OpenClaw API key (or fallback to `MNEMOS_OPENAI_API_KEY`) |
 | `MNEMOS_OPENCLAW_URL` | — | OpenClaw API base URL (or fallback to `MNEMOS_OPENAI_URL`) |
+| `MNEMOS_JUDGMENT_PROVIDER` | `none` | Optional typed-judgment backend: `none`, `typesafe`, or `ollama`. `none` keeps every judged path off. |
+| `MNEMOS_JUDGMENT_MODEL` | provider-dependent | Judgment model (`jev-latest` for TypeSafe; the LLM model for local Ollama) |
+| `MNEMOS_TYPESAFE_API_KEY` | — | Required when `MNEMOS_JUDGMENT_PROVIDER=typesafe`. Hosted service: firewall-filtered transcript spans leave the machine. |
+| `MNEMOS_TYPESAFE_URL` | `https://api.typesafe.ai/v1` | TypeSafe API base URL |
 | `MNEMOS_EMBEDDING_PROVIDER` | inferred from `MNEMOS_LLM_PROVIDER`, else `simple` | `simple`, `ollama`, `openai`, or `openclaw` |
 | `MNEMOS_EMBEDDING_MODEL` | provider-dependent | Embedding model name (e.g. `nomic-embed-text`) |
 | `MNEMOS_EMBEDDING_DIM` | `384` | Embedding dimension for `simple` provider |
 | `MNEMOS_STORE_TYPE` | `memory` | `memory` or `sqlite` |
 | `MNEMOS_SQLITE_PATH` | `mnemos_memory.db` | SQLite database path |
 | `MNEMOS_SURPRISAL_THRESHOLD` | `0.3` | Surprisal gate sensitivity |
+| `MNEMOS_SURPRISAL_MODE` | `prediction` | `prediction` (local model guesses the next turn) or `novelty` (the judge says whether the turn is new; needs `MNEMOS_JUDGMENT_PROVIDER`) |
 | `MNEMOS_DEBUG` | `false` | Enable verbose debug logging |
 
 Backward-compatible aliases are supported for migration:
@@ -708,25 +820,29 @@ If `MNEMOS_EMBEDDING_PROVIDER` is unset, Mnemos now infers it from `MNEMOS_LLM_P
 
 ## Compatibility and Release Posture
 
-Mnemos is ready for a disciplined public open-source release. It is not yet ready for “definitive replacement” claims across every host and workflow. The verified public surface today is:
+The functional-memory candidate remains unpublished. The table below preserves earlier transport observations; [current readiness](docs/validation/current-readiness.md) controls the latest artifact and lifecycle status. None of these observations certifies the published package:
 
 | Client / Surface | Status | Notes |
 |---|---|---|
-| Claude Code | Tier 1 supported | Primary install path via plugin; validated end-to-end on the default local SQLite path. |
-| Claude Desktop | Tier 1 supported | Minimal tested stdio config ships in the repo. |
-| Generic MCP stdio hosts | Tier 1 supported | Validated against the live MCP server. |
-| Codex | Tier 2 documented | Supported through MCP + a stronger `AGENTS.md` pack and optional maintenance Automations; host-hook auto-capture is still not shipped. |
+| Claude Code | Native capture observed, lifecycle acceptance open | Installed 20f wheel delivered a random canary, captured both roles with scoped identities, and retained them across restart. The no-session-persistence fixture reported degraded coverage; full transcript and lifecycle checks remain open. |
+| Claude Desktop | Tier 1 candidate | The checked-in stdio shape passes a local service subprocess test; no installed desktop session is recorded here. |
+| Generic MCP stdio hosts | Tier 1 candidate | The checked-in stdio shape passes a local service subprocess test. |
+| Codex CLI | Generated native hooks observed, lifecycle acceptance open | Installed 20f wheel's generated TOML hooks delivered a random memory canary, captured both roles, and retained them across restart. Constant fixture vectors and unavailable cognition isolate transport from semantic quality; Desktop and full lifecycle checks remain open. |
+| Hermes | Installed API and bridge observed | The installed MemoryProvider API and WSL-to-Windows bridge passed isolated checks. No native model turn completed. |
 | Cursor / Windsurf / Cline | Tier 2 best effort | Configs and docs exist; Cursor now has a `.cursor/rules` soft-auto path, but host-hook auto-capture is not yet shipped. |
 
 The current product promise is narrower than the architecture story:
 
 - safe scoped memory for solo coding-agent workflows
 - local-first persistence with a single SQLite database
-- biomimetic retrieval and consolidation under the hood
-- verified Tier 1 support for Claude Code, Claude Desktop, and generic MCP hosts
+- optional experimental biomimetic retrieval and consolidation
+- focused transport and adapter evidence for Claude Code, Claude Desktop, and generic MCP hosts
 
 Source-of-truth release docs:
 
+- [docs/functional-local-memory.md](docs/functional-local-memory.md)
+- [docs/validation/local-memory-hosts.md](docs/validation/local-memory-hosts.md)
+- [docs/paper-errata.md](docs/paper-errata.md)
 - [docs/public-release-package.md](docs/public-release-package.md)
 - [docs/release-checklist.md](docs/release-checklist.md)
 - [docs/client-compatibility-matrix.md](docs/client-compatibility-matrix.md)
@@ -773,13 +889,52 @@ You can provide a custom dataset (`.json` or `.jsonl`) with `id`, `content`, and
 mnemos-benchmark --stores sqlite --retrievers baseline,engine --dataset ./benchmarks/retrieval.jsonl --top-k 10
 ```
 
-Replacement-claim gate run:
+Historical deterministic mechanism gate (not evidence of real-model quality):
 
 ```bash
 mnemos-benchmark --stores memory --retrievers baseline,engine --dataset-pack claim-driving --top-k 1 --enforce-production-gate
 ```
 
 Gate output fields live under `gates.production_replacement.*`.
+That historical field name does not change the current negative evaluation or the open quality acceptance gates. The small named dataset packs ship with the package; the larger research harness and frozen archives remain in the source repository.
+
+The earlier isolated 10,000-fact validation is recorded in
+[performance-10k.md](docs/validation/2026-09-16/performance-10k.md). With
+real Ollama query embeddings and a synthetic vector fixture, warm retrieval
+p95 is 506.111 ms against the 500 ms gate, while durable loopback capture p95
+is 68.228 ms against the 100 ms gate. Semantic retrieval quality and real-host
+latency remain NOT RUN.
+
+The [installed BGE performance check](docs/validation/2026-11-07/installed-performance-v3.md)
+uses 10,000 real document embeddings with source-backed synthetic facts.
+Warm recall p95 is 403.37 ms against the 500 ms requirement. Complete capture
+and prompt hook commands take 2089.01 and 2103.02 ms p95, exceeding the 100 ms
+requirement; all 102 captures and durable jobs survive restart. These hook
+timers include interpreter startup and configuration checks. The run uses
+synthetic adapter payloads and does not establish native-host latency or quality.
+Later measurements retain their own artifact and configuration bindings. The
+[installed pilot timing](docs/validation/2026-11-07/installed-pilot-command-timing-v1.md)
+fails recall and complete hook latency for both launchers. The
+[nine-phase optional explicit-memory validation](docs/validation/2026-11-07/explicit-learning-pilot-native-v2.md)
+passes on the frozen wheel. The [optional pilot was activated](docs/validation/2026-11-08/explicit-learning-pilot-activation-v1.md)
+on November 8 through four reviewed project files; native configuration loading
+passed in both projects. Activation started no service and stored no facts.
+Recorded actual-use days remain zero. The original two-week pilot is still inactive.
+The subsequent
+[discriminative support screen](docs/validation/2026-11-07/discriminative-support-feasibility-v1.md)
+rejects all 40 supported answers and fails support-only latency. No quality,
+latency or daily-use acceptance follows from the native workflow pass.
+
+Two later development experiments also failed. The [single-token witness rule](docs/validation/2026-11-08/token-support-execution-v1.md)
+reached 84.62% precision and 91.67% critical retention on 24 authored questions,
+with 619.01 ms support-only p95. On a separate 24-question set, the
+[two-stage qualification selector](docs/validation/2026-11-08/qualified-support-execution-v1.md)
+retained all 12 expected facts but reduced precision to 63.16% and correct
+abstention to 66.67%, compared with 73.33% and 83.33% for its paired baseline.
+Cold/warm support-only p95 was 1508.05/489.78 ms. The warm result excludes
+retrieval and qualification work and does not pass complete retrieval latency.
+Both experiments are closed development evidence; neither changed defaults.
+
 Use `--baseline-scope-aware` if you want baseline retrieval to apply scope filters in scoped-memory datasets.
 
 ## Release Checklist

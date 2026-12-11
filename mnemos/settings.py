@@ -4,6 +4,7 @@ mnemos/settings.py — Canonical config loading, precedence, and persistence.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -12,13 +13,20 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Mapping, cast
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
-from .config import MemoryGovernanceConfig, MemorySafetyConfig
+from .config import (
+    JudgmentConfig,
+    MemoryGovernanceConfig,
+    MemorySafetyConfig,
+    ModuleConfig,
+    SleepConfig,
+)
+from .retrieval_config import RetrievalConfig
 
-try:
+if sys.version_info >= (3, 11):
     import tomllib
-except ImportError:  # pragma: no cover
+else:  # pragma: no cover
     import tomli as tomllib
 
 
@@ -175,6 +183,7 @@ def _apply_persistent_env_fallbacks(raw: dict[str, Any]) -> dict[str, Any]:
         (("providers", "openai", "api_key"), ("MNEMOS_OPENAI_API_KEY",)),
         (("providers", "openclaw", "api_key"), ("MNEMOS_OPENCLAW_API_KEY",)),
         (("providers", "openrouter", "api_key"), ("MNEMOS_OPENROUTER_API_KEY",)),
+        (("providers", "typesafe", "api_key"), ("MNEMOS_TYPESAFE_API_KEY",)),
     )
     merged = dict(raw)
     for path, names in fallback_specs:
@@ -231,6 +240,10 @@ def _strip_global_only_sections(
 def _env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
     overrides: dict[str, Any] = {}
 
+    user_profile_id = _env_value(env, "MNEMOS_USER_PROFILE_ID")
+    if user_profile_id is not None:
+        _set_nested(overrides, ("onboarding", "user_profile_id"), user_profile_id)
+
     llm_provider = _env_value(env, "MNEMOS_LLM_PROVIDER")
     if llm_provider is not None:
         _set_nested(overrides, ("llm", "provider"), llm_provider.lower())
@@ -238,6 +251,22 @@ def _env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
     llm_model = _env_value(env, "MNEMOS_LLM_MODEL")
     if llm_model is not None:
         _set_nested(overrides, ("llm", "model"), llm_model)
+
+    judgment_provider = _env_value(env, "MNEMOS_JUDGMENT_PROVIDER")
+    if judgment_provider is not None:
+        _set_nested(overrides, ("judgment", "provider"), judgment_provider.lower())
+
+    judgment_model = _env_value(env, "MNEMOS_JUDGMENT_MODEL")
+    if judgment_model is not None:
+        _set_nested(overrides, ("judgment", "model"), judgment_model)
+
+    typesafe_api_key = _env_value(env, "MNEMOS_TYPESAFE_API_KEY")
+    if typesafe_api_key is not None:
+        _set_nested(overrides, ("providers", "typesafe", "api_key"), typesafe_api_key)
+
+    typesafe_url = _env_value(env, "MNEMOS_TYPESAFE_URL")
+    if typesafe_url is not None:
+        _set_nested(overrides, ("providers", "typesafe", "base_url"), typesafe_url)
 
     embedding_provider = _env_value(env, "MNEMOS_EMBEDDING_PROVIDER")
     if embedding_provider is not None:
@@ -247,9 +276,21 @@ def _env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
     if embedding_model is not None:
         _set_nested(overrides, ("embedding", "model"), embedding_model)
 
+    embedding_revision = _env_value(env, "MNEMOS_EMBEDDING_REVISION")
+    if embedding_revision is not None:
+        _set_nested(overrides, ("embedding", "revision"), embedding_revision)
+    for module in ModuleConfig.model_fields:
+        enabled = _env_bool(env, f"MNEMOS_MODULE_{module.upper()}")
+        if enabled is not None:
+            _set_nested(overrides, ("modules", module), enabled)
+
     embedding_dim = _env_int(env, "MNEMOS_EMBEDDING_DIM")
     if embedding_dim is not None:
         _set_nested(overrides, ("embedding", "dim"), embedding_dim)
+
+    embedding_threads = _env_int(env, "MNEMOS_EMBEDDING_THREADS")
+    if embedding_threads is not None:
+        _set_nested(overrides, ("embedding", "threads"), embedding_threads)
 
     store_type = _env_value(env, "MNEMOS_STORE_TYPE", aliases=("MNEMOS_STORAGE",))
     if store_type is not None:
@@ -291,9 +332,18 @@ def _env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
     if surprisal_threshold is not None:
         _set_nested(overrides, ("runtime", "surprisal_threshold"), surprisal_threshold)
 
+    surprisal_mode = _env_value(env, "MNEMOS_SURPRISAL_MODE")
+    if surprisal_mode is not None:
+        _set_nested(overrides, ("runtime", "surprisal_mode"), surprisal_mode.lower())
+
     debug = _env_bool(env, "MNEMOS_DEBUG")
     if debug is not None:
         _set_nested(overrides, ("runtime", "debug"), debug)
+
+    for name in SleepConfig.model_fields:
+        value = _env_value(env, f"MNEMOS_SLEEP_{name.upper()}")
+        if value is not None:
+            _set_nested(overrides, ("sleep", name), value)
 
     memory_safety_enabled = _env_bool(env, "MNEMOS_MEMORY_SAFETY_ENABLED")
     if memory_safety_enabled is not None:
@@ -331,6 +381,8 @@ def _default_llm_model(provider: str) -> str | None:
 
 
 def _default_embedding_model(provider: str) -> str | None:
+    if provider == "fastembed":
+        return "BAAI/bge-small-en-v1.5"
     if provider == "ollama":
         return "nomic-embed-text"
     if provider in {"openai", "openclaw", "openrouter"}:
@@ -349,11 +401,29 @@ class OllamaProviderSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     base_url: str = "http://localhost:11434"
+    think: StrictBool | Literal["low", "medium", "high", "max"] | None = None
+    # Structured extraction repeats source identifiers per selection, so 512
+    # tokens truncates ordinary messages; a longer reply needs time to finish.
+    max_tokens: int = Field(default=4096, strict=True, gt=0)
+    timeout: float = Field(default=120.0, strict=True, gt=0, allow_inf_nan=False)
+    temperature: float = Field(default=0.1, strict=True, ge=0, allow_inf_nan=False)
+
+
+class TypeSafeProviderSettings(BaseModel):
+    """The hosted judgment provider. Cloud, opt-in, never a fallback."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    api_key: str | None = None
+    base_url: str = "https://api.typesafe.ai/v1"
+    timeout: float = Field(default=30.0, strict=True, gt=0, allow_inf_nan=False)
+    max_attempts: int = Field(default=4, strict=True, ge=1, le=10)
 
 
 class ProvidersSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    typesafe: TypeSafeProviderSettings = Field(default_factory=TypeSafeProviderSettings)
     openai: OpenAICompatibleProviderSettings = Field(
         default_factory=lambda: OpenAICompatibleProviderSettings(
             base_url="https://api.openai.com/v1"
@@ -379,43 +449,73 @@ class LLMSettings(BaseModel):
     model: str | None = None
 
 
+class JudgmentSettings(BaseModel):
+    """Which backend answers typed judgments. ``none`` keeps every judged path off."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    provider: Literal["none", "typesafe", "ollama"] = "none"
+    model: str | None = None
+    thresholds: JudgmentConfig = Field(default_factory=JudgmentConfig)
+
+
 class EmbeddingSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    provider: Literal["simple", "ollama", "openai", "openclaw", "openrouter"] | None = None
+    provider: (
+        Literal["fastembed", "simple", "ollama", "openai", "openclaw", "openrouter"] | None
+    ) = None
     model: str | None = None
     dim: int = 384
+    revision: str | None = None
+    # Preserve upstream automatic allocation unless a resource budget is selected.
+    threads: int = Field(default=0, strict=True, ge=0)
+    query_prefix: str = Field(default="", strict=True)
+    document_prefix: str = Field(default="", strict=True)
+    symmetric_prefix: str = Field(default="", strict=True)
 
 
 class StorageSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     type: Literal["memory", "sqlite"] = "sqlite"
-    sqlite_path: str = "mnemos_memory.db"
+    sqlite_path: str = Field(
+        default_factory=lambda: str(default_global_config_path().with_name("memory.sqlite"))
+    )
 
 
 class RuntimeSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     surprisal_threshold: float = 0.3
+    surprisal_mode: Literal["prediction", "novelty"] = "prediction"
     debug: bool = False
+
+
+class SleepSettings(SleepConfig):
+    model_config = ConfigDict(extra="ignore")
 
 
 class OnboardingSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     mode: Literal["dev", "pro"] = "dev"
-    preferred_host: Literal["claude-code", "cursor", "codex"] = "claude-code"
+    preferred_host: Literal["claude-code", "cursor", "codex", "hermes"] = "claude-code"
+    user_profile_id: str | None = None
 
 
 class AppSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     llm: LLMSettings = Field(default_factory=LLMSettings)
+    judgment: JudgmentSettings = Field(default_factory=JudgmentSettings)
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     providers: ProvidersSettings = Field(default_factory=ProvidersSettings)
     runtime: RuntimeSettings = Field(default_factory=RuntimeSettings)
+    modules: ModuleConfig = Field(default_factory=ModuleConfig)
+    retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
+    sleep: SleepSettings = Field(default_factory=SleepSettings)
     safety: MemorySafetyConfig = Field(default_factory=MemorySafetyConfig)
     governance: MemoryGovernanceConfig = Field(default_factory=MemoryGovernanceConfig)
     onboarding: OnboardingSettings = Field(default_factory=OnboardingSettings)
@@ -426,7 +526,7 @@ class AppSettings(BaseModel):
             if self.llm.provider in {"ollama", "openai", "openclaw", "openrouter"}:
                 self.embedding.provider = self.llm.provider
             else:
-                self.embedding.provider = "simple"
+                self.embedding.provider = "fastembed"
 
         if not self.llm.model:
             self.llm.model = _default_llm_model(self.llm.provider)
@@ -435,9 +535,21 @@ class AppSettings(BaseModel):
             provider = self.embedding.provider or "simple"
             self.embedding.model = _default_embedding_model(provider)
 
+        if not self.judgment.model:
+            if self.judgment.provider == "typesafe":
+                self.judgment.model = "jev-latest"
+            elif self.judgment.provider == "ollama":
+                self.judgment.model = self.llm.model if self.llm.provider == "ollama" else None
+                self.judgment.model = self.judgment.model or _default_llm_model("ollama")
+
         return self
 
+    def judgment_config(self) -> JudgmentConfig:
+        return self.judgment.thresholds.model_copy(deep=True)
+
     def api_key_for(self, provider: str) -> str | None:
+        if provider == "typesafe":
+            return self.providers.typesafe.api_key
         if provider == "openai":
             return self.providers.openai.api_key
         if provider == "openclaw":
@@ -447,6 +559,8 @@ class AppSettings(BaseModel):
         return None
 
     def base_url_for(self, provider: str) -> str | None:
+        if provider == "typesafe":
+            return self.providers.typesafe.base_url
         if provider == "openai":
             return self.providers.openai.base_url
         if provider == "openclaw":
@@ -464,6 +578,7 @@ class ResolvedSettings:
     global_config_path: Path
     project_config_path: Path | None
     warnings: list[str] = field(default_factory=list)
+    llm_provider_explicit: bool = False
 
 
 @dataclass(slots=True)
@@ -494,16 +609,24 @@ def load_settings(
     embedding_defaults = merged.get("embedding")
     if isinstance(embedding_defaults, dict):
         embedding_defaults["provider"] = None
+        embedding_defaults["model"] = None
+    llm_defaults = merged.get("llm")
+    if isinstance(llm_defaults, dict):
+        llm_defaults["model"] = None
+    global_raw: dict[str, Any] = {}
     if resolved_global_path.exists():
-        merged = _deep_merge(merged, _read_toml_file(resolved_global_path))
+        global_raw = _read_toml_file(resolved_global_path)
+        merged = _deep_merge(merged, global_raw)
 
     project_config_path = find_project_config_path(cwd)
+    project_raw: dict[str, Any] = {}
     if project_config_path is not None:
         project_raw = _read_toml_file(project_config_path)
         project_sanitized = _strip_global_only_sections(project_raw, warnings=warnings)
         merged = _deep_merge(merged, project_sanitized)
 
-    merged = _deep_merge(merged, _env_overrides(source_env))
+    env_overrides = _env_overrides(source_env)
+    merged = _deep_merge(merged, env_overrides)
     merged = _apply_persistent_env_fallbacks(merged)
     settings = AppSettings.model_validate(merged)
     return ResolvedSettings(
@@ -511,6 +634,10 @@ def load_settings(
         global_config_path=resolved_global_path,
         project_config_path=project_config_path,
         warnings=warnings,
+        llm_provider_explicit=any(
+            _nested_value(raw, ("llm", "provider")) not in (None, "")
+            for raw in (global_raw, project_raw, env_overrides)
+        ),
     )
 
 
@@ -590,8 +717,9 @@ def import_existing_setup(
 
     host_sources = [
         ("cursor", cwd_path / ".cursor" / "mcp.json", _extract_mnemos_env_from_json),
+        ("claude-code", cwd_path / ".mcp.json", _extract_mnemos_env_from_json),
         (
-            "claude-code",
+            "claude-desktop",
             home_path / ".claude" / "claude_desktop_config.json",
             _extract_mnemos_env_from_json,
         ),
@@ -625,8 +753,7 @@ def _to_toml_value(value: Any) -> str:
         return str(value)
     if isinstance(value, list):
         return "[" + ", ".join(_to_toml_value(item) for item in value) + "]"
-    escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
+    return json.dumps(str(value), ensure_ascii=False)
 
 
 def _emit_toml_sections(
@@ -672,4 +799,20 @@ def save_settings(
     if scope == "project":
         payload.pop("providers", None)
     text = "\n".join(_emit_toml_sections(payload)).strip() + "\n"
-    target.write_text(text, encoding="utf-8")
+    from uuid import uuid4
+    from .service import _protect_private_path
+
+    temporary = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        _protect_private_path(temporary)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    finally:
+        if fd != -1:
+            os.close(fd)
+        temporary.unlink(missing_ok=True)

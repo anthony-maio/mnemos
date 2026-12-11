@@ -19,7 +19,8 @@ def seed(store: SQLiteStore) -> None:
     store.replace_graph_neighbors("source", {"target": 0.8})
 
 
-def test_deleted_source_from_another_process_is_ignored(tmp_path: Path) -> None:
+@pytest.mark.parametrize("method", ["neighbors", "preferences"])
+def test_deleted_source_from_another_process_is_ignored(tmp_path: Path, method: str) -> None:
     path = tmp_path / "shared.sqlite"
     stale_client = SQLiteStore(str(path))
     try:
@@ -41,7 +42,14 @@ def test_deleted_source_from_another_process_is_ignored(tmp_path: Path) -> None:
             check=True,
         )
         assert completed.returncode == 0
-        stale_client.replace_graph_neighbors("source", remembered_neighbors)
+        if method == "neighbors":
+            stale_client.replace_graph_neighbors("source", remembered_neighbors)
+        else:
+            stale_client.replace_graph_preferences_batch(
+                {"source": remembered_neighbors, "target": {"other": 0.7}},
+                builder_version="test-builder",
+            )
+            assert stale_client.get_graph_preferences()["target"] == {"other": 0.7}
         assert stale_client.get("source") is None
         assert "source" not in stale_client.get_graph_edges()
         assert stale_client._conn.in_transaction is False

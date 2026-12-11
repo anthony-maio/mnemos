@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from packaging.version import Version
 import pytest
 
 try:
@@ -30,6 +31,18 @@ def _load_plugin_wrapper():
     return module
 
 
+def _load_hook_wrapper():
+    plugin_wrapper = _load_plugin_wrapper()
+    sys.modules["run_mnemos_mcp"] = plugin_wrapper
+    wrapper_path = Path(".claude-plugin/run_mnemos_hook.py")
+    spec = spec_from_file_location("mnemos_plugin_hook_wrapper", wrapper_path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_plugin_manifest_is_valid_json() -> None:
     manifest_path = Path(".claude-plugin/plugin.json")
     assert manifest_path.exists()
@@ -37,6 +50,11 @@ def test_plugin_manifest_is_valid_json() -> None:
     assert data["name"] == "mnemos-memory"
     assert "mcpServers" in data
     assert "mnemos" in data["mcpServers"]
+
+
+def test_plugin_manifest_requests_eager_mnemos_startup() -> None:
+    data = json.loads(Path(".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert data["mcpServers"]["mnemos"]["alwaysLoad"] is True
 
 
 def test_marketplace_manifest_matches_plugin_name() -> None:
@@ -50,15 +68,16 @@ def test_marketplace_manifest_matches_plugin_name() -> None:
 
 def test_plugin_manifest_versions_match_package_version() -> None:
     project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-    expected_version = project["project"]["version"]
+    expected_version = Version(project["project"]["version"])
 
     plugin_manifest = json.loads(Path(".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     marketplace_manifest = json.loads(
         Path(".claude-plugin/marketplace.json").read_text(encoding="utf-8")
     )
 
-    assert plugin_manifest["version"] == expected_version
-    assert marketplace_manifest["plugins"][0]["version"] == expected_version
+    assert Version(plugin_manifest["version"]) == expected_version
+    assert Version(marketplace_manifest["metadata"]["version"]) == expected_version
+    assert Version(marketplace_manifest["plugins"][0]["version"]) == expected_version
 
 
 def test_plugin_manifest_does_not_force_sqlite_env() -> None:
@@ -86,17 +105,64 @@ def test_plugin_wrapper_exists() -> None:
     assert wrapper.exists()
 
 
-def test_plugin_wrapper_defaults_embedding_provider_from_llm(monkeypatch) -> None:
+def test_plugin_wrapper_leaves_managed_defaults_to_runtime(monkeypatch) -> None:
     wrapper = _load_plugin_wrapper()
     plugin_root = Path(".").resolve()
 
-    monkeypatch.setenv("MNEMOS_LLM_PROVIDER", "openclaw")
-    monkeypatch.setenv("MNEMOS_OPENCLAW_API_KEY", "claw-key")
-    monkeypatch.delenv("MNEMOS_EMBEDDING_PROVIDER", raising=False)
+    for name in (
+        "MNEMOS_CONFIG_PATH",
+        "MNEMOS_STORE_TYPE",
+        "MNEMOS_SQLITE_PATH",
+        "MNEMOS_LLM_PROVIDER",
+        "MNEMOS_EMBEDDING_PROVIDER",
+        "MNEMOS_OPENCLAW_API_KEY",
+        "MNEMOS_OPENAI_API_KEY",
+        "MNEMOS_OLLAMA_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
     env = wrapper._apply_default_env(plugin_root)
 
-    assert env["MNEMOS_EMBEDDING_PROVIDER"] == "openclaw"
+    assert all(
+        name not in env
+        for name in (
+            "MNEMOS_CONFIG_PATH",
+            "MNEMOS_STORE_TYPE",
+            "MNEMOS_SQLITE_PATH",
+            "MNEMOS_LLM_PROVIDER",
+            "MNEMOS_EMBEDDING_PROVIDER",
+        )
+    )
+
+
+def test_plugin_wrapper_preserves_explicit_runtime_configuration(
+    monkeypatch, tmp_path: Path
+) -> None:
+    wrapper = _load_plugin_wrapper()
+    plugin_root = tmp_path / "plugin"
+    explicit = {
+        "MNEMOS_CONFIG_PATH": str(tmp_path / "managed.toml"),
+        "MNEMOS_STORE_TYPE": "sqlite",
+        "MNEMOS_SQLITE_PATH": str(tmp_path / "memory.sqlite"),
+        "MNEMOS_LLM_PROVIDER": "ollama",
+        "MNEMOS_EMBEDDING_PROVIDER": "ollama",
+    }
+    for key, value in explicit.items():
+        monkeypatch.setenv(key, value)
+
+    env = wrapper._apply_default_env(plugin_root)
+
+    for key, value in explicit.items():
+        assert env[key] == value
+
+
+def test_plugin_wrapper_binds_claude_host_over_inherited_value(monkeypatch) -> None:
+    wrapper = _load_plugin_wrapper()
+    monkeypatch.setenv("MNEMOS_HOST", "manual")
+
+    env = wrapper._apply_default_env(Path("."))
+
+    assert env["MNEMOS_HOST"] == "claude-code"
 
 
 def test_plugin_wrapper_required_extras_are_fixed_to_mcp(monkeypatch) -> None:
@@ -108,21 +174,6 @@ def test_plugin_wrapper_required_extras_are_fixed_to_mcp(monkeypatch) -> None:
     assert extras == ("mcp",)
 
 
-def test_plugin_wrapper_defaults_to_user_config_path(monkeypatch) -> None:
-    wrapper = _load_plugin_wrapper()
-    plugin_root = Path(".").resolve()
-
-    monkeypatch.delenv("MNEMOS_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("APPDATA", r"C:\Users\Test\AppData\Roaming")
-    monkeypatch.setattr(wrapper, "_is_windows", lambda: True)
-
-    env = wrapper._apply_default_env(plugin_root)
-
-    assert env["MNEMOS_CONFIG_PATH"].replace("/", "\\") == (
-        r"C:\Users\Test\AppData\Roaming\Mnemos\mnemos.toml"
-    )
-
-
 def test_plugin_hooks_wire_autostore_and_consolidation() -> None:
     hooks_path = Path("hooks/hooks.json")
     assert hooks_path.exists()
@@ -131,17 +182,80 @@ def test_plugin_hooks_wire_autostore_and_consolidation() -> None:
     hooks = data["hooks"]
 
     assert "UserPromptSubmit" in hooks
-    assert "PostToolUse" in hooks
+    assert "SessionStart" in hooks
     assert "PreCompact" in hooks
     assert "Stop" in hooks
+    assert "PostCompact" in hooks
 
     prompt_command = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
-    tool_command = hooks["PostToolUse"][0]["hooks"][0]["command"]
+    session_command = hooks["SessionStart"][0]["hooks"][0]["command"]
     consolidate_command = hooks["PreCompact"][0]["hooks"][0]["command"]
+    stop_command = hooks["Stop"][0]["hooks"][0]["command"]
 
-    assert "mnemos-cli autostore-hook UserPromptSubmit" in prompt_command
-    assert "mnemos-cli autostore-hook PostToolUse" in tool_command
-    assert "mnemos-cli consolidate" in consolidate_command
+    # runpy turns a missing script into an exception (exit 1). ``python script``
+    # exits 2 instead, which Claude reads as a block.
+    runner = (
+        'python -c "import runpy,sys;sys.argv[:]=sys.argv[1:];'
+        "runpy.run_path(sys.argv[0],run_name='__main__')\" "
+        '"${CLAUDE_PLUGIN_ROOT}/.claude-plugin/run_mnemos_hook.py"'
+    )
+    assert prompt_command == f"{runner} UserPromptSubmit"
+    assert session_command == f"{runner} SessionStart"
+    assert consolidate_command == f"{runner} PreCompact"
+    assert stop_command == f"{runner} Stop"
+    # No shell operators: the same text has to run under bash, cmd, and PowerShell.
+    assert all(
+        token not in command
+        for command in (prompt_command, session_command, consolidate_command, stop_command)
+        for token in ("||", "&&", "2>", "$(")
+    )
+
+
+def test_plugin_hook_forwards_stdin_stdout_and_explicit_runtime(
+    monkeypatch, tmp_path: Path
+) -> None:
+    wrapper = _load_hook_wrapper()
+    runtime_python = str(tmp_path / "runtime python.exe")
+    captured: dict[str, object] = {}
+
+    monkeypatch.setenv("MNEMOS_PLUGIN_PYTHON", runtime_python)
+    monkeypatch.setattr(wrapper.sys, "argv", ["run_mnemos_hook.py", "Stop"])
+    monkeypatch.setattr(wrapper, "_ready_runtime_python", lambda root, env: runtime_python)
+
+    def fake_run(args, env, check):
+        captured["args"] = args
+        captured["env"] = env
+        captured["check"] = check
+        return type("Completed", (), {"returncode": 0})()
+
+    monkeypatch.setattr(wrapper.subprocess, "run", fake_run)
+
+    assert wrapper.main() == 0
+    assert captured["args"] == [
+        runtime_python,
+        "-m",
+        "mnemos.adapters.claude_code",
+        "Stop",
+    ]
+    assert captured["env"]["MNEMOS_PLUGIN_PYTHON"] == runtime_python
+    assert captured["check"] is False
+
+
+def test_plugin_bootstrap_sends_subprocess_output_to_stderr(monkeypatch, tmp_path: Path) -> None:
+    wrapper = _load_plugin_wrapper()
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return None
+
+    monkeypatch.setattr(wrapper.subprocess, "run", fake_run)
+
+    wrapper._install_plugin(tmp_path / "python.exe", tmp_path / "plugin", {})
+
+    assert len(calls) == 2
+    assert all(call[1]["stdout"] is sys.stderr for call in calls)
+    assert all(call[1]["stderr"] is sys.stderr for call in calls)
 
 
 def test_plugin_wrapper_uses_explicit_runtime_python(monkeypatch) -> None:

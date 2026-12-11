@@ -5,17 +5,30 @@ tests/test_docs_consistency.py — Keep docs aligned with runtime behavior.
 from __future__ import annotations
 
 import ast
+from html import unescape
+import os
 import re
+import shlex
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 MCP_SERVER_PATH = ROOT / "mnemos" / "mcp_server.py"
 RUNTIME_PATH = ROOT / "mnemos" / "runtime.py"
 README_PATH = ROOT / "README.md"
+WEBSITE_INDEX_PATH = (
+    Path(os.environ["MNEMOS_WEBSITE_INDEX"]).resolve()
+    if os.environ.get("MNEMOS_WEBSITE_INDEX")
+    else None
+)
 MCP_INTEGRATION_PATH = ROOT / "docs" / "MCP_INTEGRATION.md"
 MCP_CONTRACT_PATH = ROOT / "docs" / "mcp-transport-contract.md"
 ARCHITECTURE_PATH = ROOT / "ARCHITECTURE.md"
 README_HERO_PATH = ROOT / "docs" / "assets" / "readme-hero.svg"
+FIRST_RUN_DEMO_PATH = ROOT / "docs" / "demos" / "first-run-setup.md"
+INSPECTABILITY_DEMO_PATH = ROOT / "docs" / "demos" / "inspectability-consolidation.md"
+PRODUCT_HUNT_LAUNCH_PATH = ROOT / "docs" / "product-hunt-launch.md"
 MNEMOS_SKILL_PATH = ROOT / "skills" / "mnemos-memory" / "SKILL.md"
 MNEMOS_SKILL_HOSTS_PATH = ROOT / "skills" / "mnemos-memory" / "references" / "hosts.md"
 MNEMOS_SKILL_OPERATIONS_PATH = ROOT / "skills" / "mnemos-memory" / "references" / "operations.md"
@@ -208,3 +221,55 @@ def test_codex_skill_covers_install_and_honest_positioning() -> None:
     assert "curator workflow" in operations.lower()
     assert "mnemos-codex" in codex_guide
     assert "mnemos-codex" in mcp_guide
+
+
+def test_readme_quick_start_is_sqlite_first() -> None:
+    readme = README_PATH.read_text(encoding="utf-8")
+
+    assert "Starter SQLite" in readme
+    assert "mnemos ui" in readme
+    assert "Qdrant" not in readme
+
+
+def test_website_quick_start_is_sqlite_first_when_available() -> None:
+    if WEBSITE_INDEX_PATH is None:
+        pytest.skip("Set MNEMOS_WEBSITE_INDEX to the canonical website checkout")
+    website = WEBSITE_INDEX_PATH.read_text(encoding="utf-8")
+    setup = re.search(r'<section\b[^>]*\bid="get-started"[^>]*>(.*?)</section>', website, re.S)
+    assert setup is not None, "The website must identify its current setup instructions"
+    section = setup.group(1)
+    visible = " ".join(unescape(re.sub(r"<[^>]+>", " ", section)).split())
+    commands = [
+        [shlex.split(line) for line in unescape(block).splitlines() if line.strip()]
+        for block in re.findall(r"<code>(.*?)</code>", section, re.S)
+    ]
+    assert [["pip", "install", "mnemos-memory[mcp]"], ["mnemos", "ui"]] in commands
+    assert "SQLite path" in visible
+    assert "separate development candidate" in visible
+    assert "results should not be treated as a test of the PyPI release" in visible
+    assert "Move to Qdrant only when" not in website
+
+
+def test_proof_demo_docs_exist_for_first_run_and_inspectability() -> None:
+    first_run = FIRST_RUN_DEMO_PATH.read_text(encoding="utf-8")
+    inspectability = INSPECTABILITY_DEMO_PATH.read_text(encoding="utf-8")
+
+    assert "mnemos ui" in first_run
+    assert "Starter SQLite" in first_run
+    assert "day two" not in first_run.lower()
+    assert "mnemos inspect" in inspectability
+    assert "consolidation" in inspectability.lower()
+
+
+def test_launch_docs_include_product_hunt_package() -> None:
+    launch_doc = PRODUCT_HUNT_LAUNCH_PATH.read_text(encoding="utf-8")
+    public_beta = (ROOT / "docs" / "public-beta-launch.md").read_text(encoding="utf-8")
+    release_package = (ROOT / "docs" / "public-release-package.md").read_text(encoding="utf-8")
+    release_checklist = (ROOT / "docs" / "release-checklist.md").read_text(encoding="utf-8")
+
+    assert "Product Hunt Launch Package" in launch_doc
+    assert "Recommended Tagline" in launch_doc
+    assert "first comment" in launch_doc.lower()
+    assert "product-hunt-launch.md" in public_beta
+    assert "product-hunt-launch.md" in release_package
+    assert "Product Hunt Readiness" in release_checklist
