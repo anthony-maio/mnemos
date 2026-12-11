@@ -39,19 +39,19 @@ This is not a hosted memory platform, team memory system, or remote sync product
 
 ## Current release posture
 
-`0.7.0b1` is an unpublished development candidate. The [published PyPI package](https://pypi.org/project/mnemos-memory/) remains `0.6.0` (checked November 8, 2026); it does not contain this service-based explicit-memory workflow.
+`0.7.0` is the local-first explicit-memory release on GitHub and [PyPI (`mnemos-memory`)](https://pypi.org/project/mnemos-memory/).
 
-Use the candidate to evaluate explicit storage, source inspection, same-ID correction and scoped restart recall. Automatic enrichment and biomimetic modules remain experimental. Quality, complete-command latency and the original two-week daily-use pilot have not passed.
+Use `0.7.0` for durable, scoped explicit storage, source inspection, expected-version correction, forget suppression across restart/replay, and scoped recall over SQLite and MCP. Automatic extraction and biomimetic modules (`surprisal`, `mutable_rag`, `affective`, `sleep`, `spreading`) remain off by default and explicitly experimental opt-in until fresh held-out benchmarks establish a quality advantage.
 
 | Area | Verified state |
 | --- | --- |
-| Latest private package | Source `9c326cbc` includes the inspection and recall consistency repairs; 99 installed files, 57 unchanged dependency versions, 18 installed regressions and real-embedding CLI/MCP restart checks pass. This is not a published release. |
-| Native workflow | Codex v14 passed all six explicit-memory phases on `9c326cbc` with hooks disabled. The earlier Claude v8 timeout remains a failed result on its own artifact. Other hosts and the full pilot configuration remain separate requirements. |
-| Answer support | No evaluated configuration meets the quality and latency requirements. Related text and a retrieved source ID do not establish a supported answer. |
+| Explicit local memory (`0.7.0`) | Single-writer SQLite WAL service, scoped project/profile isolation, durable outbox/replay, batched recall (`get_many`), source provenance preservation/cleanup, and full CI across Python 3.10, 3.11, and 3.12 (including scope-isolation benchmark gate, MCP smoke checks, and installed-wheel verification). |
+| Experimental modules | Off by default (`ModuleConfig` defaults all `False`). Enabling a model provider does not turn on automatic extraction, reconsolidation, state scoring, or graph retrieval. |
+| Answer support | No evaluated configuration meets the held-out answer-support quality and latency targets yet; related text and a retrieved source ID do not establish a supported answer. |
 | Capture | Durable queued status and completed fact storage are distinct. Check the original job before reporting completion; the 100 ms complete-capture target remains unmet. |
-| Pilot | The optional explicit-memory pilot was activated separately. It does not start or satisfy the original two-week pilot, and no qualifying pilot days are recorded here. |
+| Historical validation archive | Raw historical benchmark/validation captures (~95 MB) are preserved on branch `archive/2026-12-10-experiments-and-validation` rather than shipped on `master`. |
 
-[Current readiness and exact evidence](docs/validation/current-readiness.md) distinguish tested source, private packages, host results and publication. The [historical evidence log](docs/validation/development-history-through-2026-11-08.md) preserves earlier scores and artifact bindings. See the [functional local memory guide](docs/functional-local-memory.md) for behavior and limitations.
+[Current readiness and exact evidence](docs/validation/current-readiness.md) distinguish verified runtime behavior from open evaluation work. The [historical evidence log](docs/validation/development-history-through-2026-11-08.md) preserves earlier scores and artifact bindings. See the [functional local memory guide](docs/functional-local-memory.md) for behavior and limitations.
 
 The intended setup path is:
 

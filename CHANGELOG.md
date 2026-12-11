@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 -- 2026-12-10
+
+First published release of the local-first explicit-memory service architecture on `master` and PyPI (`mnemos-memory`), consolidating the `0.7.x` development line, the optional typed judgment layer, and the SQLite/MCP delivery hardening into a single clean spine. Raw historical validation captures (~95 MB) are archived on `archive/2026-12-10-experiments-and-validation`.
+
+### Highlights & Track-1 hardening
+
+- **Batched & read-only retrieval**: Added chunked `SQLiteStore.get_many()` to replace N+1 per-chunk `get()` rereads on recall, honoring subclass `get()` overrides. Added `record_access` / `RetrievalConfig.record_access_on_retrieve` so callers can execute write-free recall while preserving final authority revalidation against concurrent edits/deletions.
+- **Bounded startup hydration & graph derivation safety**: Replaced unbounded `get_all()` startup hydration with bounded store pagination, preserved reciprocal edges on unmanaged refresh, and added `(version, fingerprint)` identity checks (`expected_identities`) to `replace_graph_preferences_batch` so concurrent edits/deletions never certify stale graph edges.
+- **Source-bound provenance & correction hygiene**: Preserved extractive `source_provenance` (`start_char`, `end_char`, `excerpt`, `source_content_sha256`) on derived facts and cleared obsolete extractive provenance on explicit corrections.
+- **SQLite & Python 3.10–3.12 durability**: Chunked SQLite `IN (...)` queries (`_SQLITE_IN_CHUNK_SIZE = 450`) to prevent parameter-limit errors at scale, guarded savepoint rollback in `replace_graph_neighbors` under `RAISE(ROLLBACK)` triggers, fixed cross-batch adjacent-pair judged segmentation boundaries, and eliminated a Python 3.10/3.11 `asyncio.wait_for` shutdown deadlock in `OutboxReplayPump`.
+- **Honest scope-isolation release gating**: Aligned CI and PyPI release workflows on `--dataset-pack scope-isolation` with mandatory `foreign_scope_results == 0` enforcement and recorded effective `retrieval_config`. Experimental biomimetic modules remain off by default and explicitly opt-in.
+
 ## Unreleased improvements -- 2026-11-06
 
 - Forget-review guidance now covers advisory paraphrases and eligible source captures with no derived facts, including deferred captures. Required candidate sources are only a minimum dependency set. Extraction-review tools identify their separate purpose; selection and deletion protections are unchanged.
