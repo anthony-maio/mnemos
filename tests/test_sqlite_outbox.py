@@ -83,7 +83,7 @@ def test_rejected_commit_never_returns_receipt_and_rolls_back(queue):
     connection.set_authorizer(deny_commit)
     with pytest.raises(ValueError, match="not acknowledged"):
         queue.append({"content": "record"}, event_id="one")
-    connection.set_authorizer(None)
+    connection.set_authorizer(lambda *unused: sqlite3.SQLITE_OK)
     assert not connection.in_transaction and queue.pending() == []
 
 
@@ -99,7 +99,7 @@ def test_failed_acknowledgment_retains_pending_record(queue):
     )
     with pytest.raises(ValueError):
         queue.acknowledge(identity)
-    connection.set_authorizer(None)
+    connection.set_authorizer(lambda *unused: sqlite3.SQLITE_OK)
     assert queue.pending()[0]["event_id"] == identity
 
 
@@ -128,7 +128,7 @@ def test_failed_batch_commit_retains_every_entry(queue):
     )
     with pytest.raises(ValueError, match="not acknowledged"):
         queue.acknowledge_many(["one", "two"])
-    connection.set_authorizer(None)
+    connection.set_authorizer(lambda *unused: sqlite3.SQLITE_OK)
     queue.close()
     assert [r["event_id"] for r in queue.pending()] == ["one", "two"]
 
