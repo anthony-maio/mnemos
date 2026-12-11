@@ -31,7 +31,7 @@ import struct
 import threading
 from uuid import uuid4
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, cast
@@ -1474,6 +1474,13 @@ class SQLiteStore(MemoryStore):
     _GRAPH_PREFERENCE_EDGE_TYPE = "SEMANTIC_PREFERENCE"
     _GRAPH_PREFERENCE_MARKER_KEY = "graph_preference_sources"
     _GRAPH_LEGACY_EDGE_KEY = "graph_legacy_edges"
+    _SQLITE_IN_CHUNK_SIZE = 450
+
+    @classmethod
+    def _chunk_ids(cls, ids: list[str]) -> Iterator[list[str]]:
+        for index in range(0, len(ids), cls._SQLITE_IN_CHUNK_SIZE):
+            yield ids[index : index + cls._SQLITE_IN_CHUNK_SIZE]
+
     _SQLITE_VEC_DIM_KEY = "sqlite_vec_dim"
 
     def __init__(self, db_path: str = "mnemos_memory.db", name: str = "sqlite") -> None:
@@ -5114,30 +5121,34 @@ class SQLiteStore(MemoryStore):
         if not identities:
             return 0
         touched_at = retrieved_at or datetime.now(timezone.utc)
+        touched_iso = touched_at.isoformat()
         with self._lock:
             nested = self._transaction_active
             if nested:
                 self._conn.execute("SAVEPOINT mnemos_mark_retrieved_many")
             try:
-                placeholders = ",".join("?" for _ in identities)
-                self._conn.execute(
-                    """INSERT OR IGNORE INTO memory_chunk_access
-                       (chunk_id, access_count, last_retrieved_at, reconsolidation_due_at)
-                       SELECT id, access_count, last_retrieved_at, reconsolidation_due_at
-                       FROM memory_chunks WHERE id IN (""" + placeholders + ")",
-                    identities,
-                )
-                cursor = self._conn.execute(
-                    "UPDATE memory_chunk_access SET access_count=access_count+1, "
-                    "last_retrieved_at=?, reconsolidation_due_at=NULL "
-                    "WHERE chunk_id IN (" + placeholders + ")",
-                    [touched_at.isoformat(), *identities],
-                )
+                updated = 0
+                for batch in self._chunk_ids(identities):
+                    placeholders = ",".join("?" for _ in batch)
+                    self._conn.execute(
+                        """INSERT OR IGNORE INTO memory_chunk_access
+                           (chunk_id, access_count, last_retrieved_at, reconsolidation_due_at)
+                           SELECT id, access_count, last_retrieved_at, reconsolidation_due_at
+                           FROM memory_chunks WHERE id IN (""" + placeholders + ")",
+                        batch,
+                    )
+                    cursor = self._conn.execute(
+                        "UPDATE memory_chunk_access SET access_count=access_count+1, "
+                        "last_retrieved_at=?, reconsolidation_due_at=NULL "
+                        "WHERE chunk_id IN (" + placeholders + ")",
+                        [touched_iso, *batch],
+                    )
+                    updated += max(0, cursor.rowcount)
                 if nested:
                     self._conn.execute("RELEASE SAVEPOINT mnemos_mark_retrieved_many")
                 else:
                     self._conn.commit()
-                return cursor.rowcount
+                return updated
             except BaseException:
                 if nested:
                     self._conn.execute("ROLLBACK TO SAVEPOINT mnemos_mark_retrieved_many")
@@ -5261,17 +5272,35 @@ class SQLiteStore(MemoryStore):
         return self._row_to_chunk(row)
 
     def get_many(self, chunk_ids: Iterable[str]) -> dict[str, MemoryChunk]:
-        """Batch lookup by primary key in a single SQLite query."""
+        """Batch lookup by primary key within SQLite's parameter limit.
+
+        Subclasses that override ``get()`` without overriding ``get_many()``
+        fall back to ``MemoryStore.get_many()`` so custom filtering/redaction
+        is never bypassed.
+        """
+        if type(self).get is not SQLiteStore.get and type(self).get_many is SQLiteStore.get_many:
+            return super().get_many(chunk_ids)
         unique_ids = list(dict.fromkeys(chunk_ids))
         if not unique_ids:
             return {}
-        placeholders = ", ".join("?" for _ in unique_ids)
+        rows: list[Any] = []
         with self._lock:
-            rows = self._conn.execute(
-                f"SELECT {self._CHUNK_SELECT_COLUMNS} FROM memory_chunks "
-                f"WHERE id IN ({placeholders})",
-                tuple(unique_ids),
-            ).fetchall()
+            own_snapshot = not self._conn.in_transaction
+            if own_snapshot:
+                self._conn.execute("BEGIN DEFERRED")
+            try:
+                for batch in self._chunk_ids(unique_ids):
+                    placeholders = ", ".join("?" for _ in batch)
+                    rows.extend(
+                        self._conn.execute(
+                            f"SELECT {self._CHUNK_SELECT_COLUMNS} FROM memory_chunks "
+                            f"WHERE id IN ({placeholders})",
+                            tuple(batch),
+                        ).fetchall()
+                    )
+            finally:
+                if own_snapshot and self._conn.in_transaction:
+                    self._conn.rollback()
         chunks = [self._row_to_chunk(row) for row in rows]
         return {chunk.id: chunk for chunk in chunks}
 
@@ -5617,24 +5646,32 @@ class SQLiteStore(MemoryStore):
         return [(self._row_to_chunk(row[:-1]), float(row[-1])) for row in rows]
 
     def get_graph_edges(self, chunk_ids: list[str] | None = None) -> dict[str, dict[str, float]]:
-        query = """
-            SELECT source_id, target_id, weight
-            FROM memory_edges
-            WHERE edge_type = ?
-        """
-        params: list[Any] = [self._GRAPH_EDGE_TYPE]
-        if chunk_ids:
-            placeholders = ", ".join("?" for _ in chunk_ids)
-            query += f" AND source_id IN ({placeholders})" f" AND target_id IN ({placeholders})"
-            params.extend(chunk_ids)
-            params.extend(chunk_ids)
-
+        rows: list[Any] = []
+        allowed_targets: set[str] | None = None
         with self._lock:
-            rows = self._conn.execute(query, tuple(params)).fetchall()
+            if chunk_ids:
+                unique_ids = list(dict.fromkeys(chunk_ids))
+                allowed_targets = set(unique_ids)
+                for batch in self._chunk_ids(unique_ids):
+                    placeholders = ", ".join("?" for _ in batch)
+                    rows.extend(
+                        self._conn.execute(
+                            "SELECT source_id, target_id, weight FROM memory_edges "
+                            f"WHERE edge_type = ? AND source_id IN ({placeholders})",
+                            (self._GRAPH_EDGE_TYPE, *batch),
+                        ).fetchall()
+                    )
+            else:
+                rows = self._conn.execute(
+                    "SELECT source_id, target_id, weight FROM memory_edges WHERE edge_type = ?",
+                    (self._GRAPH_EDGE_TYPE,),
+                ).fetchall()
 
         edge_map: dict[str, dict[str, float]] = {}
         for source_id, target_id, weight in rows:
             if source_id == target_id:
+                continue
+            if allowed_targets is not None and str(target_id) not in allowed_targets:
                 continue
             edge_map.setdefault(str(source_id), {})[str(target_id)] = float(weight)
         return edge_map
@@ -5642,18 +5679,24 @@ class SQLiteStore(MemoryStore):
     def get_graph_preferences(
         self, source_ids: list[str] | None = None, *, completed_only: bool = False
     ) -> dict[str, dict[str, float]]:
-        query = """
-            SELECT source_id, target_id, weight
-            FROM memory_edges
-            WHERE edge_type = ?
-        """
-        params: list[Any] = [self._GRAPH_PREFERENCE_EDGE_TYPE]
-        if source_ids:
-            placeholders = ", ".join("?" for _ in source_ids)
-            query += f" AND source_id IN ({placeholders})"
-            params.extend(source_ids)
+        rows: list[Any] = []
         with self._lock:
-            rows = self._conn.execute(query, tuple(params)).fetchall()
+            if source_ids:
+                unique_ids = list(dict.fromkeys(source_ids))
+                for batch in self._chunk_ids(unique_ids):
+                    placeholders = ", ".join("?" for _ in batch)
+                    rows.extend(
+                        self._conn.execute(
+                            "SELECT source_id, target_id, weight FROM memory_edges "
+                            f"WHERE edge_type = ? AND source_id IN ({placeholders})",
+                            (self._GRAPH_PREFERENCE_EDGE_TYPE, *batch),
+                        ).fetchall()
+                    )
+            else:
+                rows = self._conn.execute(
+                    "SELECT source_id, target_id, weight FROM memory_edges WHERE edge_type = ?",
+                    (self._GRAPH_PREFERENCE_EDGE_TYPE,),
+                ).fetchall()
             raw_marker = self._meta_value(self._GRAPH_PREFERENCE_MARKER_KEY)
             raw_contract = self._meta_value("graph_contract")
             current = dict(
@@ -5707,8 +5750,30 @@ class SQLiteStore(MemoryStore):
     def replace_graph_preferences(self, source_id: str, preferences: dict[str, float]) -> None:
         self.replace_graph_preferences_batch({source_id: preferences}, builder_version="")
 
+    def graph_snapshot_identities(
+        self, chunks: Iterable[MemoryChunk]
+    ) -> dict[str, tuple[int, str]]:
+        """Capture (version, content/embedding/metadata fingerprint) for embedded chunks."""
+        identities: dict[str, tuple[int, str]] = {}
+        for chunk in chunks:
+            if chunk.embedding is None:
+                continue
+            identities[chunk.id] = (
+                int(chunk.version),
+                self._graph_fact_fingerprint(
+                    chunk.content,
+                    json.dumps(chunk.embedding),
+                    json.dumps(chunk.metadata),
+                ),
+            )
+        return identities
+
     def replace_graph_preferences_batch(
-        self, updates: dict[str, dict[str, float]], *, builder_version: str
+        self,
+        updates: dict[str, dict[str, float]],
+        *,
+        builder_version: str,
+        expected_identities: Mapping[str, tuple[int, str]] | None = None,
     ) -> None:
         validated: dict[str, dict[str, float]] = {}
         for source_id, preferences in updates.items():
@@ -5725,19 +5790,43 @@ class SQLiteStore(MemoryStore):
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
-                all_ids = set(validated) | {
-                    target for preferences in validated.values() for target in preferences
-                }
+                current_rows = self._conn.execute(
+                    "SELECT id, version, content, embedding, metadata "
+                    "FROM memory_chunks WHERE embedding IS NOT NULL"
+                ).fetchall()
+                current_versions = {str(row[0]): int(row[1]) for row in current_rows}
+                if expected_identities is not None:
+                    current_identities = {
+                        str(row[0]): (
+                            int(row[1]),
+                            self._graph_fact_fingerprint(str(row[2]), row[3], row[4]),
+                        )
+                        for row in current_rows
+                    }
+                    if current_identities != dict(expected_identities):
+                        # A fact was added, corrected, replaced, or deleted after this
+                        # derivation snapshot was read. Leave the graph pending instead
+                        # of certifying stale edges against the newer fact state.
+                        self._conn.execute(
+                            "INSERT INTO mnemos_meta(key,value) VALUES ('graph_rebuild_after','') "
+                            "ON CONFLICT(key) DO UPDATE SET value=''"
+                        )
+                        self._conn.commit()
+                        return
+                all_ids = sorted(
+                    set(validated)
+                    | {target for preferences in validated.values() for target in preferences}
+                )
                 existing: set[str] = set()
-                if all_ids:
-                    placeholders = ", ".join("?" for _ in all_ids)
-                    existing = {
+                for batch in self._chunk_ids(all_ids):
+                    placeholders = ", ".join("?" for _ in batch)
+                    existing.update(
                         str(row[0])
                         for row in self._conn.execute(
                             f"SELECT id FROM memory_chunks WHERE id IN ({placeholders})",
-                            tuple(all_ids),
+                            tuple(batch),
                         ).fetchall()
-                    }
+                    )
                 now = datetime.now(timezone.utc).isoformat()
                 for source_id, preferences in validated.items():
                     # Another client may have deleted a cached graph source.
@@ -5780,18 +5869,23 @@ class SQLiteStore(MemoryStore):
                     if isinstance(marked_raw, dict)
                     else {}
                 )
-                rows = self._conn.execute(
-                    "SELECT id, version, content, embedding, metadata FROM memory_chunks "
-                    "WHERE id IN ({})".format(",".join("?" for _ in validated) or "NULL"),
-                    tuple(validated),
-                ).fetchall()
+                source_rows: list[Any] = []
+                for batch in self._chunk_ids(sorted(validated)):
+                    placeholders = ",".join("?" for _ in batch)
+                    source_rows.extend(
+                        self._conn.execute(
+                            "SELECT id, version, content, embedding, metadata FROM memory_chunks "
+                            f"WHERE id IN ({placeholders})",
+                            tuple(batch),
+                        ).fetchall()
+                    )
                 marked.update(
                     {
                         str(row[0]): [
                             int(row[1]),
                             self._graph_fact_fingerprint(str(row[2]), row[3], row[4]),
                         ]
-                        for row in rows
+                        for row in source_rows
                     }
                 )
                 marker["sources"] = marked
@@ -5800,14 +5894,11 @@ class SQLiteStore(MemoryStore):
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (self._GRAPH_PREFERENCE_MARKER_KEY, json.dumps(marker, sort_keys=True)),
                 )
-                current_rows = self._conn.execute(
-                    "SELECT id, version FROM memory_chunks WHERE embedding IS NOT NULL"
-                ).fetchall()
                 if all(
-                    isinstance(marked.get(str(row[0])), list)
-                    and len(marked[str(row[0])]) > 0
-                    and marked[str(row[0])][0] == int(row[1])
-                    for row in current_rows
+                    isinstance(marked.get(source_id), list)
+                    and len(marked[source_id]) > 0
+                    and marked[source_id][0] == version
+                    for source_id, version in current_versions.items()
                 ):
                     self._conn.execute("DELETE FROM mnemos_meta WHERE key='graph_rebuild_after'")
                 self._project_graph_edges_locked(now)
@@ -6059,8 +6150,15 @@ class SQLiteStore(MemoryStore):
                     )
                 self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
             except BaseException as exc:
-                self._conn.execute("ROLLBACK TO SAVEPOINT mnemos_graph_neighbors")
-                self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
+                rolled_back = False
+                try:
+                    self._conn.execute("ROLLBACK TO SAVEPOINT mnemos_graph_neighbors")
+                    self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
+                    rolled_back = True
+                except sqlite3.Error:
+                    # SQLite may have already aborted the transaction (e.g. RAISE(ROLLBACK)).
+                    # Never mask the primary storage error during savepoint cleanup.
+                    rolled_back = not self._conn.in_transaction
                 try:
                     log_event(
                         "mnemos.storage_failure",
@@ -6068,7 +6166,7 @@ class SQLiteStore(MemoryStore):
                         store_backend="SQLiteStore",
                         operation="replace_graph_neighbors",
                         error_type=type(exc).__name__,
-                        replacement_rolled_back=True,
+                        replacement_rolled_back=rolled_back,
                     )
                 except Exception:
                     # A diagnostic handler must not replace the storage error.

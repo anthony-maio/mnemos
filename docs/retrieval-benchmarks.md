@@ -4,10 +4,10 @@
 
 The unreleased managed-service evaluation lives in [benchmarks/local_memory](../benchmarks/local_memory/README.md). It separates development from 200 held-out synthetic sessions and compares baseline, full, and five single-module ablations with three repetitions. Model/dataset/code identities, raw failures, missing judgments, and uncertainty belong in every result. Human scenario acceptance and native-host behavior are separate gates.
 
-See [validation progress](validation/2026-09-16/progress.md) and [10,000-fact performance](validation/2026-09-16/performance-10k.md). The older harness below is a reproduction/development tool. Its mock/simple-provider results and production_replacement field do not establish production readiness. Its default unscoped baseline is unsuitable for a fair quality comparison with scoped retrieval.
+See archived [validation progress](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-16/progress.md) and [10,000-fact performance](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-16/performance-10k.md) on `archive/2026-12-10-experiments-and-validation`. The older harness below is a reproduction/development tool. Its mock/simple-provider results and production_replacement field do not establish production readiness. Its default unscoped baseline is unsuitable for a fair quality comparison with scoped retrieval.
 
 The corrected real-model run measured warm recall p95 at 1,088.094 ms against
-the unchanged 500 ms gate. A later [SQLite write-stage follow-up](validation/2026-09-17/retrieval-commit-profile-v1/README.md)
+the unchanged 500 ms gate. A later [SQLite write-stage follow-up](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-17/retrieval-commit-profile-v1/README.md)
 measured 33 five-fact updates on a separate 10,000-fact fixture: total p95
 86.372 ms, almost entirely commit, with WAL/FULL preserved. It did not reproduce
 the earlier metadata tail and does not replace the failed end-to-end result.

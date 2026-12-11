@@ -548,6 +548,10 @@ class MnemosEngine:
         # module; restricting this snapshot to the changed partition would
         # silently change global and workspace preferences.
         authoritative = self._store.get_all()
+        snapshot_identity_reader = getattr(self._store, "graph_snapshot_identities", None)
+        snapshot_identities = (
+            snapshot_identity_reader(authoritative) if callable(snapshot_identity_reader) else None
+        )
         self.spreading_activation.set_authoritative_snapshot(
             [
                 ActivationNode(
@@ -587,13 +591,22 @@ class MnemosEngine:
             )
             affected |= self.spreading_activation.derive_authoritative_node(chunk.id)
         else:
-            affected = self.spreading_activation.derive_authoritative_node(chunk.id)
+            missing_ids = {
+                item.id for item in authoritative if item.embedding and item.id not in preferences
+            }
+            affected = (
+                self.spreading_activation.derive_authoritative_nodes({chunk.id, *missing_ids})
+                if missing_ids
+                else set()
+            )
+            affected |= self.spreading_activation.derive_authoritative_node(chunk.id)
         batch = getattr(self._store, "replace_graph_preferences_batch", None)
         if managed_preferences and callable(batch):
             preferences = self.spreading_activation.get_preferences()
             batch(
                 {source_id: preferences.get(source_id, {}) for source_id in affected},
                 builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                expected_identities=snapshot_identities,
             )
         self._sync_persisted_graph_edges()
 
@@ -1198,11 +1211,14 @@ class MnemosEngine:
             if record_access is None
             else record_access
         )
-        if should_record_access and final_chunks:
-            # Persist this retrieval as one durable metadata update. A top-five
-            # result should not require five independent FULL-synchronous commits.
+        if final_chunks:
             selected_ids = [chunk.id for chunk in final_chunks]
-            self._store.mark_retrieved_many(selected_ids, retrieved_at=datetime.now(timezone.utc))
+            if should_record_access:
+                # Persist this retrieval as one durable metadata update. A top-five
+                # result should not require five independent FULL-synchronous commits.
+                self._store.mark_retrieved_many(
+                    selected_ids, retrieved_at=datetime.now(timezone.utc)
+                )
             get_many = getattr(self._store, "get_many", None)
             refreshed_by_id = (
                 get_many(selected_ids)
@@ -1219,8 +1235,9 @@ class MnemosEngine:
                 if refreshed is not None:
                     refreshed = refreshed.model_copy(deep=True)
                     refreshed.metadata["retrieval_trace"] = returned.metadata["retrieval_trace"]
-                    # An external writer can revise a fact while access metadata is
-                    # persisted. Only the scored, budgeted revision may be emitted.
+                    # An external writer can revise or delete a fact while retrieval
+                    # packs or updates access metadata. Only the scored, budgeted
+                    # revision may be emitted, even in read-only mode.
                     if scope_filter(refreshed) and render_context_chunk(
                         refreshed
                     ) == render_context_chunk(returned):

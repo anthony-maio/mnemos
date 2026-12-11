@@ -891,7 +891,12 @@ class LocalMemoryService:
             expected_versions[previous.id] = previous.version
             chunk = previous.reconsolidate(safe.content)
             chunk.embedding = embedding
-            chunk.metadata = {**chunk.metadata, **metadata}
+            merged_metadata = dict(chunk.metadata)
+            # Never inherit span provenance from an earlier revision when a new
+            # revision supplies different (or explicit non-extractive) provenance.
+            merged_metadata.pop("source_provenance", None)
+            merged_metadata.update(metadata)
+            chunk.metadata = merged_metadata
             chunk.canonical_key = canonical_key
             revisions.append(
                 FactRevision(
