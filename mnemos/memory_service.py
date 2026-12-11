@@ -528,6 +528,7 @@ class LocalMemoryService:
         )
         diagnostics: dict[str, Any] = {}
         review_references: list[SourceReviewReference] = []
+        proposal_provenance: list[Any] = []
         judged_state: CognitiveState | None = None
         decision = "facts"
         captured_passthrough = job.kind == "extract" and not self.engine.config.modules.sleep
@@ -613,6 +614,7 @@ class LocalMemoryService:
                         judgment_config=self.engine.config.judgment,
                     )
                     proposals = extracted.proposals
+                    proposal_provenance = list(extracted.proposal_provenance)
                     review_references = extracted.reviews
                     diagnostics["extraction_mode"] = extraction_mode
                     diagnostics["deferred_corrections"] = extracted.deferred_corrections
@@ -687,6 +689,9 @@ class LocalMemoryService:
                 set(seen_keys),
             )
             try:
+                provenance = (
+                    proposal_provenance[index] if index < len(proposal_provenance) else None
+                )
                 await self._stage_proposal(
                     proposal,
                     job=job,
@@ -701,6 +706,7 @@ class LocalMemoryService:
                     revisions=revisions,
                     expected_versions=expected_versions,
                     seen_keys=seen_keys,
+                    provenance=provenance,
                 )
             except _ProposalSuppressed:
                 decision = "suppressed"
@@ -778,6 +784,7 @@ class LocalMemoryService:
         revisions: list[FactRevision],
         expected_versions: dict[str, int],
         seen_keys: set[str],
+        provenance: Any | None = None,
     ) -> None:
         """Validate one proposal and append its fact, evidence and revision.
 
@@ -861,6 +868,17 @@ class LocalMemoryService:
                 else "unknown" if captured_passthrough else "asserted"
             ),
         }
+        if provenance is not None:
+            metadata["source_provenance"] = {
+                "source_id": provenance.source_id,
+                "source_role": provenance.source_role,
+                "source_channel": provenance.source_channel,
+                "source_kind": provenance.source_kind,
+                "source_start": provenance.source_start,
+                "source_end": provenance.source_end,
+                "source_content_sha256": provenance.source_content_sha256,
+                "revises_existing_requirement": provenance.revises_existing_requirement,
+            }
         embedding = await embed_text_async(self.engine.embedder, safe.content, role="document")
         if proposal.operation == "correct":
             previous, _ = self.engine.mutable_rag._validate_proposal(proposal)

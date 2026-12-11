@@ -8,9 +8,7 @@ from tests.test_related_forget import _preview_payload, _seed_overlap, _service
 @pytest.mark.asyncio
 @pytest.mark.parametrize("changed_record", ["target", "candidate"])
 @pytest.mark.parametrize("field", ["source", "assertion_status"])
-async def test_review_types_capture_without_promoting_or_hiding_it(
-    tmp_path, changed_record, field
-):
+async def test_review_types_capture_without_promoting_or_hiding_it(tmp_path, changed_record, field):
     memory, context, _registry, _root = _service(tmp_path)
     store = memory.engine.store
     try:
@@ -31,9 +29,9 @@ async def test_review_types_capture_without_promoting_or_hiding_it(
         # even if the content and fact version have not changed.
         changed = target if changed_record == "target" else captured
         value = (
-            "conflict" if field == "assertion_status"
-            else "captured_passthrough" if changed_record == "target"
-            else "sleep_consolidation"
+            "conflict"
+            if field == "assertion_status"
+            else "captured_passthrough" if changed_record == "target" else "sleep_consolidation"
         )
         store._conn.execute(
             "UPDATE memory_chunks SET metadata=json_set(metadata, ?, ?) WHERE id=?",

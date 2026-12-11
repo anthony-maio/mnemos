@@ -120,9 +120,11 @@ def test_failed_batch_commit_retains_every_entry(queue):
         queue.append({"content": identity}, event_id=identity)
     connection = queue._connection
     connection.set_authorizer(
-        lambda action, value, *rest: sqlite3.SQLITE_DENY
-        if action == sqlite3.SQLITE_TRANSACTION and value == "COMMIT"
-        else sqlite3.SQLITE_OK
+        lambda action, value, *rest: (
+            sqlite3.SQLITE_DENY
+            if action == sqlite3.SQLITE_TRANSACTION and value == "COMMIT"
+            else sqlite3.SQLITE_OK
+        )
     )
     with pytest.raises(ValueError, match="not acknowledged"):
         queue.acknowledge_many(["one", "two"])

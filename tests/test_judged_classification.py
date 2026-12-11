@@ -137,16 +137,28 @@ def test_revision_intent_is_recorded_only_for_user_requirements() -> None:
     assert memory.revises_existing_requirement is True
 
 
-def test_ranges_never_cross_a_batch_boundary() -> None:
+def test_ranges_cross_batch_boundaries_without_dropping_pairs() -> None:
     text = " ".join(f"Sentence {index} is here." for index in range(6))
     judge = MockJudge({"continues:*": 0.99, "kind:*": "asserted_fact"})
     result = run([source(text)], judge, config=JudgmentConfig(max_units_per_request=4))
-    assert [(d.first_unit, d.last_unit) for d in result.decisions] == [(0, 3), (4, 5)]
-    assert [call["purpose"] for call in result.trace.calls] == [
-        "segment_source",
-        "segment_source",
-        "classify_source",
+    assert [(d.first_unit, d.last_unit) for d in result.decisions] == [(0, 5)]
+    segment_calls = [
+        questions for _, questions, purpose in judge.calls if purpose == "segment_source"
     ]
+    assert len(segment_calls) == 2
+    assert sum(len(questions) for questions in segment_calls) == 5
+
+
+def test_large_unit_counts_ask_every_adjacent_continuation_pair() -> None:
+    for unit_count in (39, 40, 41, 80, 81):
+        text = " ".join(f"Sentence {index} is here." for index in range(unit_count))
+        judge = MockJudge({"continues:*": 0.99, "kind:*": "asserted_fact"})
+        result = run([source(text)], judge, config=JudgmentConfig(max_units_per_request=40))
+        assert [(d.first_unit, d.last_unit) for d in result.decisions] == [(0, unit_count - 1)]
+        segment_calls = [
+            questions for _, questions, purpose in judge.calls if purpose == "segment_source"
+        ]
+        assert sum(len(questions) for questions in segment_calls) == unit_count - 1
 
 
 def test_affective_scores_ride_along_once_per_event() -> None:

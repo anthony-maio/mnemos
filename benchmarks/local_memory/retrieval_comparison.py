@@ -49,6 +49,7 @@ class ComparisonEngine(MnemosEngine):
         profile: str | None = None,
         max_context_tokens: int = 1200,
         view: Literal["memory", "captured_evidence"] = "memory",
+        record_access: bool | None = None,
     ) -> list[MemoryChunk]:
         if view != "memory":
             raise ValueError("This comparison only evaluates the memory view")
@@ -66,6 +67,7 @@ class ComparisonEngine(MnemosEngine):
                 context=context,
                 profile="biomimetic" if self.strategy == "full" else "baseline",
                 max_context_tokens=max_context_tokens,
+                record_access=record_access,
             )
         if context is None or self._scope_registry is None:
             raise ValueError("Comparison retrieval requires a registered scope context")

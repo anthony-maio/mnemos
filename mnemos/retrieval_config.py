@@ -20,3 +20,6 @@ class RetrievalConfig(BaseModel):
     # runtime selects this when the judge is hosted, so recall never waits
     # on a round trip. none: no state match.
     query_state_source: Literal["classify", "recent_state", "none"] = "classify"
+    # Persist access_count and last_retrieved_at on retrieval. Disable for
+    # strictly read-only recall paths that avoid storage writes during reads.
+    record_access_on_retrieve: bool = True

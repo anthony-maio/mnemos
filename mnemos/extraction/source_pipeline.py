@@ -38,6 +38,21 @@ class ReviewOutcome(BaseModel):
     revises_existing_requirement: bool = Field(default=False, strict=True)
 
 
+class ProposalProvenance(BaseModel):
+    """Source-span provenance preserved for accepted proposals."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str = Field(min_length=1)
+    source_role: str = Field(min_length=1)
+    source_channel: str = Field(min_length=1)
+    source_kind: Kind
+    source_start: int = Field(ge=0, strict=True)
+    source_end: int = Field(ge=1, strict=True)
+    source_content_sha256: str = Field(min_length=1)
+    revises_existing_requirement: bool = Field(default=False, strict=True)
+
+
 class SourcePipelineResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -45,6 +60,7 @@ class SourcePipelineResult(BaseModel):
     candidates: list[ExtractiveMemory]
     reconciliations: list[StagedReconciliation]
     proposals: list[FactProposal]
+    proposal_provenance: list[ProposalProvenance] = Field(default_factory=list)
     reviews: list[ReviewOutcome]
     review_references: list[SourceReviewReference] = Field(default_factory=list)
     oversized_candidates: int = Field(default=0, ge=0)
@@ -96,6 +112,22 @@ def _to_outcome(staged: StagedReconciliation) -> ReviewOutcome:
         expected_version=staged.expected_version,
         reason=staged.reason,
         revises_existing_requirement=staged.revises_existing_requirement,
+    )
+
+
+def _to_provenance(
+    staged: StagedReconciliation, candidates: list[ExtractiveMemory]
+) -> ProposalProvenance:
+    candidate = candidates[staged.candidate_index]
+    return ProposalProvenance(
+        source_id=candidate.source_id,
+        source_role=candidate.source_role,
+        source_channel=candidate.source_channel,
+        source_kind=candidate.kind,
+        source_start=candidate.start,
+        source_end=candidate.end,
+        source_content_sha256=candidate.source_content_sha256,
+        revises_existing_requirement=candidate.revises_existing_requirement,
     )
 
 
@@ -197,11 +229,9 @@ async def run_source_pipeline(
     if events != original_events or targets != original_targets:
         raise ValueError("Pipeline inputs changed during reconciliation")
 
-    proposals = [
-        _to_proposal(item, candidates)
-        for item in staged
-        if item.operation in {"add", "support", "correct"}
-    ]
+    accepted_staged = [item for item in staged if item.operation in {"add", "support", "correct"}]
+    proposals = [_to_proposal(item, candidates) for item in accepted_staged]
+    proposal_provenance = [_to_provenance(item, candidates) for item in accepted_staged]
     reviews = [_to_outcome(item) for item in staged if item.operation in {"conflict", "unresolved"}]
     references = []
     for review in reviews:
@@ -240,6 +270,7 @@ async def run_source_pipeline(
         candidates=candidates,
         reconciliations=staged,
         proposals=proposals,
+        proposal_provenance=proposal_provenance,
         reviews=reviews,
         review_references=references,
         oversized_candidates=oversized,
@@ -248,4 +279,4 @@ async def run_source_pipeline(
     )
 
 
-__all__ = ["ReviewOutcome", "SourcePipelineResult", "run_source_pipeline"]
+__all__ = ["ProposalProvenance", "ReviewOutcome", "SourcePipelineResult", "run_source_pipeline"]

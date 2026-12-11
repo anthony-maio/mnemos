@@ -38,7 +38,7 @@ def render_inspection_batch(results: list[dict[str, Any]], cursor: str | None = 
     if first >= len(fragments):
         raise ValueError("Inspection cursor is outside the snapshot")
 
-    def page(end):
+    def page(end: int) -> dict[str, Any]:
         last = end == len(fragments)
         return {
             "schema_version": 1,

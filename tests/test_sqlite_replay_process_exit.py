@@ -32,25 +32,36 @@ def test_process_exit_at_ack_boundary_replays_original_jobs(tmp_path, after_comm
     queue_path = tmp_path / "outbox.sqlite"
     queue = SQLiteOutbox(queue_path)
     for i in range(35):
-        queue.append({
-            "event_id": f"exit-{i}", "context": context,
-            "occurred_at": "2026-11-08T00:00:00+00:00", "role": "user",
-            "content": f"Synthetic process exit record {i}.",
-            "source_kind": "test_capture", "source_ref": f"exit:{i}",
-        }, event_id=f"exit-{i}")
+        queue.append(
+            {
+                "event_id": f"exit-{i}",
+                "context": context,
+                "occurred_at": "2026-11-08T00:00:00+00:00",
+                "role": "user",
+                "content": f"Synthetic process exit record {i}.",
+                "source_kind": "test_capture",
+                "source_ref": f"exit:{i}",
+            },
+            event_id=f"exit-{i}",
+        )
     original = queue.pending()
     queue.close()
 
     def start():
         store = SQLiteStore(str(database))
         engine = MnemosEngine(
-            config=MnemosConfig(modules=ModuleConfig(**{
-                name: False for name in ModuleConfig.model_fields
-            })), llm=UnavailableLLMProvider(), embedder=SimpleEmbeddingProvider(),
-            store=store, scope_registry=registry, require_scope_context=True,
+            config=MnemosConfig(
+                modules=ModuleConfig(**{name: False for name in ModuleConfig.model_fields})
+            ),
+            llm=UnavailableLLMProvider(),
+            embedder=SimpleEmbeddingProvider(),
+            store=store,
+            scope_registry=registry,
+            require_scope_context=True,
         )
         service = MnemosService(
-            dispatcher=LocalMemoryService(engine, registry), descriptor_path=descriptor,
+            dispatcher=LocalMemoryService(engine, registry),
+            descriptor_path=descriptor,
             lock_path=tmp_path / "runtime.lock",
         )
         service.start()
@@ -75,10 +86,19 @@ def test_process_exit_at_ack_boundary_replays_original_jobs(tmp_path, after_comm
     service, store = start()
     try:
         result = subprocess.run(
-            [sys.executable, str(script), str(queue_path), str(descriptor),
-             "after" if after_commit else "before"],
+            [
+                sys.executable,
+                str(script),
+                str(queue_path),
+                str(descriptor),
+                "after" if after_commit else "before",
+            ],
             env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1])),
-            cwd=tmp_path, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         assert result.returncode == 73, result.stderr
         events_before = {e.id for e in store.list_episodic_events()}
@@ -101,8 +121,12 @@ def test_process_exit_at_ack_boundary_replays_original_jobs(tmp_path, after_comm
 
     try:
         result = asyncio.run(replay())
-        assert result == {"schema_version": 1, "acknowledged": 3 if after_commit else 35,
-                          "failed": 0, "pending": 0}
+        assert result == {
+            "schema_version": 1,
+            "acknowledged": 3 if after_commit else 35,
+            "failed": 0,
+            "pending": 0,
+        }
         events = store.list_episodic_events()
         jobs = store.list_jobs()
         assert len(events) == len(jobs) == 35

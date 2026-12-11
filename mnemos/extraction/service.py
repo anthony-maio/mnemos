@@ -12,7 +12,7 @@ from ..memory_safety import MemoryWriteFirewall, bound_source_firewall
 from ..source_review import SourceReviewReference
 from ..types import CognitiveState, EpisodicEvent, MemoryChunk
 from ..utils.llm import LLMProvider
-from .source_pipeline import run_source_pipeline
+from .source_pipeline import ProposalProvenance, run_source_pipeline
 from .source_relationship import RelationshipProvider
 
 
@@ -24,6 +24,7 @@ class SourceExtractionResult:
     oversized_candidates: int = 0
     judgment_calls: list[dict[str, Any]] = field(default_factory=list)
     cognitive_state: CognitiveState | None = None
+    proposal_provenance: list[ProposalProvenance] = field(default_factory=list)
 
 
 async def extract_source_bound(
@@ -73,16 +74,24 @@ async def _extract_source_bound(
             reconciliation_provider=RelationshipProvider(provider),
         )
     proposals = []
+    proposal_provenance: list[ProposalProvenance] = []
     reviews = list(result.review_references)
     accepted = [
         item for item in result.reconciliations if item.operation in {"add", "support", "correct"}
     ]
     if len(accepted) != len(result.proposals):
         raise ValueError("Source reconciliation proposal accounting changed")
+    provenance_items = (
+        result.proposal_provenance
+        if len(result.proposal_provenance) == len(result.proposals)
+        else [None] * len(result.proposals)
+    )
     deferred = 0
-    for staged, proposal in zip(accepted, result.proposals):
+    for staged, proposal, provenance in zip(accepted, result.proposals, provenance_items):
         if proposal.operation != "correct" or allow_corrections:
             proposals.append(proposal)
+            if provenance is not None:
+                proposal_provenance.append(provenance)
             continue
         # Disabling reconsolidation must not silently authorize a correction or
         # promote the conflicting new rule into an accepted fact.
@@ -119,4 +128,5 @@ async def _extract_source_bound(
         oversized_candidates=result.oversized_candidates,
         judgment_calls=list(result.judgment_calls),
         cognitive_state=result.cognitive_state,
+        proposal_provenance=proposal_provenance,
     )

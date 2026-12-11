@@ -313,6 +313,17 @@ class MemoryStore(ABC):
                 return chunk
         return None
 
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, MemoryChunk]:
+        """Retrieve multiple chunks by ID in one lookup where supported."""
+        results: dict[str, MemoryChunk] = {}
+        for chunk_id in chunk_ids:
+            if chunk_id in results:
+                continue
+            chunk = self.get(chunk_id)
+            if chunk is not None:
+                results[chunk_id] = chunk
+        return results
+
     def list_chunks(
         self,
         *,
@@ -4013,23 +4024,24 @@ class SQLiteStore(MemoryStore):
             candidate["unlisted_source_event_ids"] = unlisted_source_ids
 
         complete = not candidate_overflow and not source_overflow and not target_source_overflow
-        digest_state = {
-            "target": {
-                "fact_id": target.id,
-                "version": target.version,
-                "content": normalize_memory_text(target.content),
-                "record_kind": (
-                    "captured_evidence"
-                    if target.metadata.get("source") == "captured_passthrough"
-                    else "memory"
-                ),
-                "assertion_status": assertion_status(target),
-                "embedding_digest": vector_digest(target.embedding),
-                "source_event_ids": target_source_event_ids,
-                "job_ids": target_job_ids,
-                "affected_sources": target_source_details,
-                "omitted_source_event_ids": target_omitted_source_event_ids,
-            },
+        target_digest: dict[str, Any] = {
+            "fact_id": target.id,
+            "version": target.version,
+            "content": normalize_memory_text(target.content),
+            "record_kind": (
+                "captured_evidence"
+                if target.metadata.get("source") == "captured_passthrough"
+                else "memory"
+            ),
+            "assertion_status": assertion_status(target),
+            "embedding_digest": vector_digest(target.embedding),
+            "source_event_ids": target_source_event_ids,
+            "job_ids": target_job_ids,
+            "affected_sources": target_source_details,
+            "omitted_source_event_ids": target_omitted_source_event_ids,
+        }
+        digest_state: dict[str, Any] = {
+            "target": target_digest,
             "scope": {"user_profile_id": user_profile_id, "project_id": project_id},
             "limit": limit,
             "assertions": assertions,
@@ -4090,8 +4102,8 @@ class SQLiteStore(MemoryStore):
                 "version": target.version,
                 "content": target.content,
                 "current_assertion": target.content,
-                "record_kind": digest_state["target"]["record_kind"],
-                "assertion_status": digest_state["target"]["assertion_status"],
+                "record_kind": target_digest["record_kind"],
+                "assertion_status": target_digest["assertion_status"],
                 "historical_assertions": [item.content for item in revisions],
                 "source_event_ids": target_source_event_ids,
                 "job_ids": target_job_ids,
@@ -5245,6 +5257,21 @@ class SQLiteStore(MemoryStore):
         if row is None:
             return None
         return self._row_to_chunk(row)
+
+    def get_many(self, chunk_ids: Iterable[str]) -> dict[str, MemoryChunk]:
+        """Batch lookup by primary key in a single SQLite query."""
+        unique_ids = list(dict.fromkeys(chunk_ids))
+        if not unique_ids:
+            return {}
+        placeholders = ", ".join("?" for _ in unique_ids)
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT {self._CHUNK_SELECT_COLUMNS} FROM memory_chunks "
+                f"WHERE id IN ({placeholders})",
+                tuple(unique_ids),
+            ).fetchall()
+        chunks = [self._row_to_chunk(row) for row in rows]
+        return {chunk.id: chunk for chunk in chunks}
 
     def get_all(self) -> list[MemoryChunk]:
         """Load all chunks from the database."""

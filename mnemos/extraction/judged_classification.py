@@ -201,11 +201,12 @@ async def _segment(
     if not spoken:
         return []
     joins: dict[int, bool] = {}
-    for batch in _batches(spoken, config.max_units_per_request):
+    adjacent_pairs = list(zip(spoken, spoken[1:]))
+    for batch in _batches(adjacent_pairs, config.max_units_per_request):
         state: dict[str, Any] = {"source": {"role": event.role, "text": event.content}}
         questions = {
             f"continues:u{unit.index}": continues_question(previous.text, unit.text)
-            for previous, unit in zip(batch, batch[1:])
+            for previous, unit in batch
         }
         if not questions:
             continue

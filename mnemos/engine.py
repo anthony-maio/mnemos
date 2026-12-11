@@ -645,11 +645,13 @@ class MnemosEngine:
         if not spreading_cfg.hydrate_on_startup:
             return
 
-        stored_chunks = self._store.list_chunks(limit=spreading_cfg.startup_hydration_limit)
+        limit = spreading_cfg.startup_hydration_limit
+        stored_chunks = self._store.list_chunks(limit=limit)
         if not stored_chunks:
             return
 
-        authoritative = self._store.get_all()
+        chunks_to_load = stored_chunks[:limit]
+        chunk_ids = [chunk.id for chunk in chunks_to_load]
         self.spreading_activation.set_authoritative_snapshot(
             [
                 ActivationNode(
@@ -658,13 +660,10 @@ class MnemosEngine:
                     embedding=item.embedding,
                     metadata=dict(item.metadata),
                 )
-                for item in authoritative
+                for item in chunks_to_load
                 if item.embedding is not None
             ]
         )
-
-        limit = spreading_cfg.startup_hydration_limit
-        chunks_to_load = stored_chunks[:limit]
 
         for chunk in chunks_to_load:
             if self.spreading_activation.get_node(chunk.id) is None:
@@ -673,7 +672,7 @@ class MnemosEngine:
         cursor_reader = getattr(self._store, "graph_rebuild_cursor", None)
         cursor = cursor_reader() if callable(cursor_reader) else None
         preference_reader = getattr(self._store, "get_graph_preferences", None)
-        preferences = preference_reader() if callable(preference_reader) else {}
+        preferences = preference_reader(chunk_ids) if callable(preference_reader) else {}
         status_reader = getattr(self._store, "graph_derivation_status", None)
         graph_status = status_reader() if callable(status_reader) else {}
         managed_graph_pending = (
@@ -687,11 +686,11 @@ class MnemosEngine:
             and not graph_status.get("legacy_graph", False)
         ):
             self.spreading_activation.hydrate_preferences(preferences)
-            persisted_edges = self._store.get_graph_edges([chunk.id for chunk in chunks_to_load])
+            persisted_edges = self._store.get_graph_edges(chunk_ids)
             if persisted_edges:
                 self.spreading_activation.hydrate_edges(persisted_edges)
         else:
-            persisted_edges = self._store.get_graph_edges([chunk.id for chunk in chunks_to_load])
+            persisted_edges = self._store.get_graph_edges(chunk_ids)
             if persisted_edges:
                 self.spreading_activation.hydrate_edges(persisted_edges)
             elif (
@@ -875,6 +874,7 @@ class MnemosEngine:
         profile: str | None = None,
         max_context_tokens: int = 1200,
         view: Literal["memory", "captured_evidence"] = "memory",
+        record_access: bool | None = None,
     ) -> list[MemoryChunk]:
         """
         Retrieve memories through the contextual retrieval pipeline.
@@ -1193,32 +1193,47 @@ class MnemosEngine:
             tokenizer=self._context_tokenizer,
         )
         final_chunks = list(packed.chunks)
-        # Persist this retrieval as one durable metadata update. A top-five
-        # result should not require five independent FULL-synchronous commits.
-        self._store.mark_retrieved_many(
-            [chunk.id for chunk in final_chunks], retrieved_at=datetime.now(timezone.utc)
+        should_record_access = (
+            self.config.retrieval.record_access_on_retrieve
+            if record_access is None
+            else record_access
         )
-        refreshed_chunks = []
-        for returned in final_chunks:
-            refreshed = self._store.get(returned.id)
-            if refreshed is not None:
-                refreshed = refreshed.model_copy(deep=True)
-                refreshed.metadata["retrieval_trace"] = returned.metadata["retrieval_trace"]
-                # An external writer can revise a fact while access metadata is
-                # persisted. Only the scored, budgeted revision may be emitted.
-                if scope_filter(refreshed) and render_context_chunk(
-                    refreshed
-                ) == render_context_chunk(returned):
-                    refreshed_chunks.append(refreshed)
-        final_chunks = refreshed_chunks
-        if len(final_chunks) != len(packed.chunks):
-            packed = pack_context(
-                final_chunks,
-                max_tokens=max_context_tokens,
-                top_k=top_k,
-                tokenizer=self._context_tokenizer,
+        if should_record_access and final_chunks:
+            # Persist this retrieval as one durable metadata update. A top-five
+            # result should not require five independent FULL-synchronous commits.
+            selected_ids = [chunk.id for chunk in final_chunks]
+            self._store.mark_retrieved_many(selected_ids, retrieved_at=datetime.now(timezone.utc))
+            get_many = getattr(self._store, "get_many", None)
+            refreshed_by_id = (
+                get_many(selected_ids)
+                if callable(get_many)
+                else {
+                    chunk_id: loaded
+                    for chunk_id in selected_ids
+                    if (loaded := self._store.get(chunk_id)) is not None
+                }
             )
-            final_chunks = list(packed.chunks)
+            refreshed_chunks = []
+            for returned in final_chunks:
+                refreshed = refreshed_by_id.get(returned.id)
+                if refreshed is not None:
+                    refreshed = refreshed.model_copy(deep=True)
+                    refreshed.metadata["retrieval_trace"] = returned.metadata["retrieval_trace"]
+                    # An external writer can revise a fact while access metadata is
+                    # persisted. Only the scored, budgeted revision may be emitted.
+                    if scope_filter(refreshed) and render_context_chunk(
+                        refreshed
+                    ) == render_context_chunk(returned):
+                        refreshed_chunks.append(refreshed)
+            final_chunks = refreshed_chunks
+            if len(final_chunks) != len(packed.chunks):
+                packed = pack_context(
+                    final_chunks,
+                    max_tokens=max_context_tokens,
+                    top_k=top_k,
+                    tokenizer=self._context_tokenizer,
+                )
+                final_chunks = list(packed.chunks)
         for returned in final_chunks:
             trace_rows[returned.id].update(returned.metadata["retrieval_trace"])
             trace_rows[returned.id]["selected"] = True
