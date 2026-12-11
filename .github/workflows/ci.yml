@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [master, fix/mnemos-delivery-20261026]
+    branches: [master]
   pull_request:
     # Validate stacked changes against their prerequisite branch too.
 
@@ -45,7 +45,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e '.[dev]'
-      - run: python -m mnemos.benchmark --stores memory,sqlite --retrievers baseline,engine --dataset-pack claim-driving --top-k 1 --repetitions 2 --enforce-production-gate
+      - run: python -m mnemos.benchmark --stores memory,sqlite --retrievers baseline,engine --dataset-pack scope-isolation --top-k 1 --repetitions 2 --engine-relevance-floor 0.0 --enforce-production-gate
+      - run: pytest -q tests/test_retrieval_contract.py tests/test_reconsolidation_contract.py tests/test_capture_forget_race.py tests/test_track1_hotpath_fixes.py
 
   tier1_mcp_smoke:
     runs-on: ubuntu-latest

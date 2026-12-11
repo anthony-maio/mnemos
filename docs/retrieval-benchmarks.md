@@ -42,13 +42,16 @@ a large effect on p95.
 mnemos-benchmark --stores memory,sqlite --retrievers baseline,engine --top-k 5
 ```
 
-Copy-paste-safe contributor command for the shipped trust gate:
+Copy-paste-safe contributor command for the 0.7 deterministic CI regression gate (scope isolation + latency parity + explicit correction/forget contracts):
 
 ```bash
 MNEMOS_LLM_PROVIDER=mock MNEMOS_EMBEDDING_PROVIDER=simple \
 mnemos-benchmark --stores memory,sqlite --retrievers baseline,engine \
-  --dataset-pack claim-driving --top-k 1 --repetitions 2 --enforce-production-gate
+  --dataset-pack scope-isolation --top-k 1 --repetitions 2 \
+  --engine-relevance-floor 0.0 --enforce-production-gate
 ```
+
+The historical 0.6 `claim-driving` pack (`contradiction-update-v1`, `preference-drift-v1`, `cross-project-scope-v1`) remains available for historical reproduction, but 0.7 deliberately replaced un-reconciled recency guessing with explicit versioned corrections (`mnemos_correct`) and source-bound reconciliation. Real-model retrieval quality and no-answer abstention remain separate real-model evaluation gates.
 
 Retriever modes:
 - `baseline`: direct vector retrieval from the store (`store.retrieve`)

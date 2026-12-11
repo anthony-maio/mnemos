@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -45,6 +46,7 @@ from ..types import (
 from ..jobs import DurableJob, FactEvidence, FactRevision, JobStatus
 from ..source_review import ReviewResolutionReference, SourceReviewReference
 from ..memory_safety import MemoryWriteFirewall
+from ..observability import log_event
 from ..retrieval import assertion_status
 from ..errors import (
     EventIdentityConflict,
@@ -6056,9 +6058,21 @@ class SQLiteStore(MemoryStore):
                         (self._GRAPH_LEGACY_EDGE_KEY,),
                     )
                 self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
-            except BaseException:
+            except BaseException as exc:
                 self._conn.execute("ROLLBACK TO SAVEPOINT mnemos_graph_neighbors")
                 self._conn.execute("RELEASE SAVEPOINT mnemos_graph_neighbors")
+                try:
+                    log_event(
+                        "mnemos.storage_failure",
+                        level=logging.ERROR,
+                        store_backend="SQLiteStore",
+                        operation="replace_graph_neighbors",
+                        error_type=type(exc).__name__,
+                        replacement_rolled_back=True,
+                    )
+                except Exception:
+                    # A diagnostic handler must not replace the storage error.
+                    pass
                 raise
 
     def get_stats(self) -> dict[str, Any]:

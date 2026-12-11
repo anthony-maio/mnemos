@@ -24,6 +24,7 @@ import numpy as np
 
 from .config import MnemosConfig, ModuleConfig, MutableRAGConfig, SurprisalConfig
 from .engine import MnemosEngine
+from .retrieval_config import RetrievalConfig
 from .runtime import build_embedder_from_env
 from .types import Interaction, MemoryChunk, RetrievalFeedbackEvent
 from .utils.embeddings import embed_batch_for_role, embed_text_for_role
@@ -41,7 +42,8 @@ DATASET_PACKS: dict[str, tuple[str, ...]] = {
         "contradiction-update-v1.jsonl",
         "preference-drift-v1.jsonl",
         "cross-project-scope-v1.jsonl",
-    )
+    ),
+    "scope-isolation": ("cross-project-scope-v1.jsonl",),
 }
 DEFAULT_MAX_P95_LATENCY_RATIO_BY_STORE: dict[str, float] = {
     "memory": 2.0,
@@ -797,6 +799,7 @@ def run_retrieval_benchmark(
     queries: list[BenchmarkQuery] | None = None,
     baseline_scope_aware: bool = False,
     observation_end: datetime | None = None,
+    engine_relevance_floor: float | None = None,
 ) -> dict[str, Any]:
     """Run one benchmark pass for one storage backend and retriever mode."""
     if top_k <= 0:
@@ -870,6 +873,11 @@ def run_retrieval_benchmark(
                 raise RuntimeError(f"Query {query.text!r} has no mapped relevant IDs.")
             relevant_ids.append(mapped_relevant_ids)
     else:
+        retrieval_cfg = (
+            RetrievalConfig(relevance_floor=engine_relevance_floor)
+            if engine_relevance_floor is not None
+            else RetrievalConfig()
+        )
         engine = MnemosEngine(
             config=MnemosConfig(
                 modules=ModuleConfig(
@@ -877,6 +885,7 @@ def run_retrieval_benchmark(
                 ),
                 surprisal=SurprisalConfig(threshold=0.0, min_content_length=0),
                 mutable_rag=MutableRAGConfig(enabled=False),
+                retrieval=retrieval_cfg,
             ),
             llm=MockLLMProvider(),
             embedder=embedder,
@@ -995,6 +1004,16 @@ def main() -> None:
         help="Apply query scope filters to baseline retriever (disabled by default).",
     )
     parser.add_argument(
+        "--engine-relevance-floor",
+        type=float,
+        default=None,
+        help=(
+            "Optional semantic relevance floor override for the engine retriever "
+            "(defaults to RetrievalConfig.relevance_floor; use 0.0 for apples-to-apples "
+            "SimpleEmbeddingProvider comparisons against the floorless baseline)."
+        ),
+    )
+    parser.add_argument(
         "--repetitions",
         type=int,
         default=1,
@@ -1056,6 +1075,7 @@ def main() -> None:
                         queries=benchmark_queries,
                         baseline_scope_aware=args.baseline_scope_aware,
                         observation_end=observation_end,
+                        engine_relevance_floor=args.engine_relevance_floor,
                     )
                     result["dataset"] = dataset_name
                     results.append(result)
