@@ -63,19 +63,16 @@ def test_startup_hydration_does_not_call_get_all(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retrieve_uses_batched_get_many_and_supports_read_only_mode(tmp_path: Path) -> None:
+async def test_retrieve_uses_batched_get_many_and_supports_read_only_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = tmp_path / "batch_retrieve.sqlite"
 
     class TrackingStore(SQLiteStore):
         def __init__(self, db_path: str) -> None:
             super().__init__(db_path)
-            self.get_calls = 0
             self.get_many_calls = 0
             self.mark_calls = 0
-
-        def get(self, chunk_id: str) -> MemoryChunk | None:
-            self.get_calls += 1
-            return super().get(chunk_id)
 
         def get_many(self, chunk_ids):
             self.get_many_calls += 1
@@ -84,6 +81,16 @@ async def test_retrieve_uses_batched_get_many_and_supports_read_only_mode(tmp_pa
         def mark_retrieved_many(self, chunk_ids, *, retrieved_at=None) -> int:
             self.mark_calls += 1
             return super().mark_retrieved_many(chunk_ids, retrieved_at=retrieved_at)
+
+    get_calls = 0
+    original_get = SQLiteStore.get
+
+    def counting_get(self, chunk_id: str) -> MemoryChunk | None:
+        nonlocal get_calls
+        get_calls += 1
+        return original_get(self, chunk_id)
+
+    monkeypatch.setattr(SQLiteStore, "get", counting_get)
 
     store = TrackingStore(str(path))
     try:
@@ -117,7 +124,7 @@ async def test_retrieve_uses_batched_get_many_and_supports_read_only_mode(tmp_pa
         assert len(results) == 3
         assert store.mark_calls == 1
         assert store.get_many_calls == 1
-        assert store.get_calls == 0
+        assert get_calls == 0
         assert all(chunk.access_count == 1 for chunk in results)
 
         # Read-only mode: zero storage writes, still validates via one batched get_many.
@@ -131,7 +138,7 @@ async def test_retrieve_uses_batched_get_many_and_supports_read_only_mode(tmp_pa
         assert len(ro_results) == 3
         assert store.mark_calls == 1
         assert store.get_many_calls == 2
-        assert store.get_calls == 0
+        assert get_calls == 0
         assert all(chunk.access_count == 1 for chunk in ro_results)
     finally:
         store.close()
@@ -430,6 +437,93 @@ def test_sqlite_get_many_and_mark_retrieved_many_handle_over_1000_ids(tmp_path: 
         assert updated == 5
         assert store.get_graph_edges(ids) == {}
         assert store.get_graph_preferences(ids) == {}
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_sqlite_get_many_respects_overridden_get_even_when_get_many_calls_super(
+    tmp_path: Path,
+) -> None:
+    class RedactingForwardingStore(SQLiteStore):
+        def get(self, chunk_id: str) -> MemoryChunk | None:
+            if chunk_id == "restricted":
+                return None
+            return super().get(chunk_id)
+
+        def get_many(self, chunk_ids):
+            return super().get_many(chunk_ids)
+
+    store = RedactingForwardingStore(str(tmp_path / "redacting_fwd.sqlite"))
+    try:
+        embedder = SimpleEmbeddingProvider(dim=16)
+        for cid, text in (
+            ("allowed", "Redis caches sessions safely."),
+            ("restricted", "Redis caches restricted token."),
+        ):
+            store.store(
+                MemoryChunk(
+                    id=cid,
+                    content=text,
+                    embedding=embedder.embed(text),
+                    metadata={"scope": "project", "scope_id": "p1"},
+                )
+            )
+        assert list(store.get_many(["allowed", "restricted"])) == ["allowed"]
+        engine = MnemosEngine(
+            config=MnemosConfig(retrieval=RetrievalConfig(relevance_floor=0.0)),
+            llm=MockLLMProvider(),
+            embedder=embedder,
+            store=store,
+        )
+        results = await engine.retrieve(
+            "Redis caches", top_k=5, current_scope="project", scope_id="p1"
+        )
+        assert [chunk.id for chunk in results] == ["allowed"]
+    finally:
+        store.close()
+
+
+def test_delete_chunk_everywhere_cannot_certify_stale_edges_after_concurrent_correction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SQLiteStore(str(tmp_path / "delete_race.sqlite"))
+    try:
+        engine = MnemosEngine(
+            config=MnemosConfig(
+                modules=ModuleConfig(spreading=True),
+                spreading=SpreadingConfig(auto_connect_threshold=0.5, startup_auto_connect=False),
+            ),
+            embedder=SimpleEmbeddingProvider(dim=2),
+            store=store,
+        )
+        for cid in ("a", "b", "c"):
+            chunk = MemoryChunk(
+                id=cid,
+                content=f"fact {cid}",
+                embedding=[1.0, 0.0],
+                metadata={"scope": "project", "scope_id": "p1"},
+            )
+            store.store(chunk)
+            engine.refresh_graph_chunk(chunk)
+
+        original_derive = engine.spreading_activation.derive_authoritative_node
+
+        def mutate_b_during_delete(source_id: str, *, deleted_id: str | None = None):
+            affected = original_derive(source_id, deleted_id=deleted_id)
+            b_now = store.get("b")
+            assert b_now is not None
+            b_revised = b_now.reconsolidate("fact b orthogonal")
+            b_revised.embedding = [0.0, 1.0]
+            store.store(b_revised)
+            return affected
+
+        monkeypatch.setattr(
+            engine.spreading_activation, "derive_authoritative_node", mutate_b_during_delete
+        )
+        engine._delete_chunk_everywhere("c")
+        status = store.graph_derivation_status()
+        assert status["ready"] is False
     finally:
         store.close()
 

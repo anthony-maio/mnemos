@@ -412,6 +412,10 @@ class MnemosEngine:
         deleted = self._store.delete(chunk_id)
         if deleted and self.spreading_activation.get_node(chunk_id) is not None:
             all_chunks = self._store.get_all()
+            snapshot_identity_reader = getattr(self._store, "graph_snapshot_identities", None)
+            snapshot_identities = (
+                snapshot_identity_reader(all_chunks) if callable(snapshot_identity_reader) else None
+            )
             records = [
                 ActivationNode(
                     id=item.id,
@@ -435,6 +439,7 @@ class MnemosEngine:
                         if source_id != chunk_id
                     },
                     builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                    expected_identities=snapshot_identities,
                 )
             self.spreading_activation.remove_node(chunk_id)
             self._sync_persisted_graph_edges()

@@ -5278,7 +5278,7 @@ class SQLiteStore(MemoryStore):
         fall back to ``MemoryStore.get_many()`` so custom filtering/redaction
         is never bypassed.
         """
-        if type(self).get is not SQLiteStore.get and type(self).get_many is SQLiteStore.get_many:
+        if type(self).get is not SQLiteStore.get:
             return super().get_many(chunk_ids)
         unique_ids = list(dict.fromkeys(chunk_ids))
         if not unique_ids:

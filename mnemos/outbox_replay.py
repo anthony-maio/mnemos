@@ -40,12 +40,19 @@ class OutboxReplayPump:
             raise RuntimeError("Replay pump is not running")
         self._wake.set()
 
+    async def _wait_for_wake(self) -> None:
+        loop = asyncio.get_running_loop()
+        timer = loop.call_later(self.retry_seconds, self._wake.set)
+        try:
+            await self._wake.wait()
+        finally:
+            timer.cancel()
+
     async def _run(self) -> None:
-        while True:
-            try:
-                await asyncio.wait_for(self._wake.wait(), timeout=self.retry_seconds)
-            except asyncio.TimeoutError:
-                pass
+        while not self._closed:
+            await self._wait_for_wake()
+            if self._closed:
+                break
             self._wake.clear()
             try:
                 self.client.begin_host_event()
@@ -61,6 +68,7 @@ class OutboxReplayPump:
         if self._closed:
             return
         self._closed = True
+        self._wake.set()
         if self._task is not None:
             self._task.cancel()
             try:
