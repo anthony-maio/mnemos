@@ -163,7 +163,7 @@ def remaining_service_pids(descriptor: Path) -> list[int]:
         ["pwsh", "-NoProfile", "-Command", command],
         text=True,
         timeout=15,
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     return [int(value) for value in json.loads(result)]
 
@@ -190,7 +190,7 @@ async def recover(
             capture_output=True,
             text=True,
             timeout=60,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if result.returncode:
             raise ValueError("Ordinary recovery health request failed")

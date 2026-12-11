@@ -132,7 +132,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         cwd=project,
         env=environment,
         check=True,
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     registry = ScopeRegistry()
     registry.register_project(project, user_profile_id=PROFILE, enabled=True)
@@ -221,7 +221,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 capture_output=True,
                 text=True,
                 timeout=60,
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             record.setdefault("service_stop_results", []).append(
                 {
@@ -399,7 +399,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                     stdin=subprocess.DEVNULL,
                     stdout=stdout,
                     stderr=stderr,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
                 process_result["pid"] = process.pid
                 save(phase / "process.json", process_result)
