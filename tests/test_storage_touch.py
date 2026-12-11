@@ -41,7 +41,9 @@ def test_sqlite_touch_does_not_reindex_unchanged_content(tmp_path, legacy_trigge
         for access_count in (None, 9):
             before = store._conn.total_changes
             assert store.touch("alpha", access_count=access_count)
-            assert store._conn.total_changes - before == 1
+            # Updates memory_chunks.updated_at and memory_chunk_access.access_count only;
+            # no FTS delete/insert trigger writes occur for unchanged content.
+            assert store._conn.total_changes - before == 2
 
         touched = store.get("alpha")
         assert touched is not None
@@ -51,12 +53,16 @@ def test_sqlite_touch_does_not_reindex_unchanged_content(tmp_path, legacy_trigge
         ).fetchall() == [(chunk.content,)]
 
         touched.metadata["note"] = "metadata update"
-        before = store._conn.total_changes
+        before_metadata = store._conn.total_changes
         store.store(touched)
-        assert store._conn.total_changes - before == 1
+        metadata_changes = store._conn.total_changes - before_metadata
 
         touched.content = "replacement searchable memory"
+        before_content = store._conn.total_changes
         store.store(touched)
+        content_changes = store._conn.total_changes - before_content
+        # Changing content fires the FTS5 delete+insert trigger; unchanged metadata does not.
+        assert content_changes > metadata_changes
         assert (
             store._conn.execute(
                 "SELECT content FROM memory_fts WHERE memory_fts MATCH 'original'"

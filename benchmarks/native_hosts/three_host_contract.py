@@ -319,7 +319,9 @@ def _complete_native_review(
     if not matching:
         raise ValueError("Forget lacks one matching complete native preview")
     fragments: list[Mapping[str, Any]] = []
+    review_format: str | None = None
     snapshot_digest: str | None = None
+    layout_digest: str | None = None
     total: int | None = None
     expected_cursor: str | None = None
     first_args = calls[matching[0][0]]["args"]
@@ -329,9 +331,11 @@ def _complete_native_review(
         _forget_result(page)
         args = calls[call_index]["args"]
         review = page.get("review")
+        page_format = review.get("format") if isinstance(review, Mapping) else None
         if (
             not isinstance(review, Mapping)
-            or review.get("format") != "json_fragments_v1"
+            or page_format not in {"json_fragments_v1", "json_fragments_v2"}
+            or (review_format is not None and page_format != review_format)
             or page.get("status") != "preview"
             or page.get("complete") is not True
             or page.get("preview_digest") != digest
@@ -342,11 +346,22 @@ def _complete_native_review(
             or _forget_limit(args.get("limit", 100), "page argument limit") != limit
         ):
             raise ValueError("Forget review page is unbound or inconsistent")
+        review_format = page_format
         page_digest = _forget_digest(review.get("snapshot_digest"))
+        page_layout = (
+            _forget_digest(review.get("layout_digest"))
+            if page_format == "json_fragments_v2"
+            else page_digest
+        )
         page_total = _review_integer(review.get("total_fragments"))
         if snapshot_digest is None:
-            snapshot_digest, total = page_digest, page_total
-        if page_digest != snapshot_digest or page_total != total or page_total == 0:
+            snapshot_digest, layout_digest, total = page_digest, page_layout, page_total
+        if (
+            page_digest != snapshot_digest
+            or page_layout != layout_digest
+            or page_total != total
+            or page_total == 0
+        ):
             raise ValueError("Forget review changed its snapshot or fragment count")
         if _review_integer(review.get("first_fragment")) != len(fragments):
             raise ValueError("Forget review page sequence has a gap or overlap")
@@ -363,7 +378,8 @@ def _complete_native_review(
         last = len(fragments) == page_total
         if review.get("last_page") is not last:
             raise ValueError("Forget review last-page marker is inconsistent")
-        expected_cursor = None if last else f"{snapshot_digest}:{len(fragments)}"
+        cursor_digest = layout_digest if page_format == "json_fragments_v2" else snapshot_digest
+        expected_cursor = None if last else f"{cursor_digest}:{len(fragments)}"
         if review.get("next_cursor") != expected_cursor or last != (number == len(matching) - 1):
             raise ValueError("Forget review is incomplete or has trailing pages")
         if not last and (
@@ -373,6 +389,15 @@ def _complete_native_review(
             raise ValueError("Forget review exposes apply preconditions before the last page")
     if total != len(fragments) or expected_cursor is not None:
         raise ValueError("Forget review is incomplete")
+    if review_format == "json_fragments_v2":
+        encoded_layout = json.dumps(
+            {"format": "json_fragments_v2", "fragments": fragments},
+            ensure_ascii=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        if hashlib.sha256(encoded_layout.encode("utf-8")).hexdigest() != layout_digest:
+            raise ValueError("Forget review layout digest does not match its fragments")
     snapshot = _review_snapshot(fragments)
     encoded = json.dumps(snapshot, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     if hashlib.sha256(encoded.encode("utf-8")).hexdigest() != snapshot_digest:

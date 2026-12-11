@@ -75,6 +75,7 @@ READ_ONLY = {
     "mnemos_stats",
     "mnemos_health",
     "mnemos_inspect",
+    "mnemos_inspect_batch",
     "mnemos_list",
     "mnemos_reviews",
     "mnemos_inspect_review",
