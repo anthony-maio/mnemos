@@ -432,15 +432,22 @@ class MnemosEngine:
             )
             batch = getattr(self._store, "replace_graph_preferences_batch", None)
             if callable(batch):
-                batch(
-                    {
-                        source_id: self.spreading_activation.get_preferences().get(source_id, {})
-                        for source_id in affected
-                        if source_id != chunk_id
-                    },
-                    builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
-                    expected_identities=snapshot_identities,
-                )
+                batch_updates = {
+                    source_id: self.spreading_activation.get_preferences().get(source_id, {})
+                    for source_id in affected
+                    if source_id != chunk_id
+                }
+                if snapshot_identities is not None:
+                    batch(
+                        batch_updates,
+                        builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                        expected_identities=snapshot_identities,
+                    )
+                else:
+                    batch(
+                        batch_updates,
+                        builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                    )
             self.spreading_activation.remove_node(chunk_id)
             self._sync_persisted_graph_edges()
 
@@ -608,11 +615,18 @@ class MnemosEngine:
         batch = getattr(self._store, "replace_graph_preferences_batch", None)
         if managed_preferences and callable(batch):
             preferences = self.spreading_activation.get_preferences()
-            batch(
-                {source_id: preferences.get(source_id, {}) for source_id in affected},
-                builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
-                expected_identities=snapshot_identities,
-            )
+            batch_updates = {source_id: preferences.get(source_id, {}) for source_id in affected}
+            if snapshot_identities is not None:
+                batch(
+                    batch_updates,
+                    builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                    expected_identities=snapshot_identities,
+                )
+            else:
+                batch(
+                    batch_updates,
+                    builder_version=SpreadingActivation.EDGE_BUILDER_VERSION,
+                )
         self._sync_persisted_graph_edges()
 
     def _apply_governance(

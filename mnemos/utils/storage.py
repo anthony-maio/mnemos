@@ -376,8 +376,13 @@ class MemoryStore(ABC):
         return None
 
     def replace_graph_preferences_batch(
-        self, updates: dict[str, dict[str, float]], *, builder_version: str
+        self,
+        updates: dict[str, dict[str, float]],
+        *,
+        builder_version: str,
+        expected_identities: Mapping[str, tuple[int, str]] | None = None,
     ) -> None:
+        del builder_version, expected_identities
         for source_id, preferences in updates.items():
             self.replace_graph_preferences(source_id, preferences)
 
