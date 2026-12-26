@@ -1,7 +1,9 @@
 # Public Release Package
 
-Use this document when preparing a public release. The functional local-memory
-candidate remains unpublished. These are drafting limits, not publication approval.
+The explicit-memory service shipped as [v0.7.0](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.0)
+on [PyPI](https://pypi.org/project/mnemos-memory/0.7.0/). These notes
+apply to the next candidate. See [current readiness](validation/current-readiness.md)
+for its evidence and open checks.
 
 ## Recommended Release Framing
 

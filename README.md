@@ -55,7 +55,7 @@ Use `0.7.0` for durable, scoped explicit storage, source inspection, expected-ve
 
 The intended setup path is:
 
-1. Install the development checkout using the Quick Start below.
+1. Install the published package using the Quick Start below.
 2. `mnemos ui`
 3. Start on the **Starter SQLite** preset and review the local SQLite path
 4. Enable each project with a stable profile identity
@@ -85,21 +85,25 @@ Manual env-var setup is still supported for advanced users, but it is no longer 
 
 ## Quick Start
 
-This installs the exact development source used for the latest private package smoke check. It does not upgrade the separately configured pilot or establish release readiness.
-
-Use Python 3.10 or newer and Git. Start in a fresh virtual environment. Clone the development branch without downloading historical LFS captures, then install the checkout:
+Use Python 3.10 or newer and Git. Start in a fresh virtual environment,
+outside any Mnemos checkout. Install the [published release](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.0)
+with MCP support.
 
 ```bash
-git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false clone --depth 1 --branch wt/backup-20261108-delivery https://github.com/anthony-maio/mnemos.git mnemos-preview
-git -C mnemos-preview fetch --depth 1 origin 9c326cbc239e41581b7754b1035bb897c281e42a
-git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false -C mnemos-preview checkout --detach FETCH_HEAD
-python -m pip install "./mnemos-preview[mcp]"
-python mnemos-preview/examples/restart_recall.py --output restart-recall.json
+python -m pip install "mnemos-memory[mcp]==0.7.0"
+```
+
+To verify the installation, save the [matching restart example](https://github.com/anthony-maio/mnemos/blob/v0.7.0/examples/restart_recall.py)
+as `restart_recall.py` in the current directory and run it.
+
+```bash
+python restart_recall.py --output restart-recall.json
 ```
 
 The example creates two disposable Git repositories and an isolated config, scope registry, database, and service. It stores a synthetic project convention, waits for the durable job, stops the service, starts a new process, and recalls and inspects the same fact through both CLI and real MCP stdio. It also verifies that the second project sees no fact. It stops its service and removes its temporary state on exit.
 
-The [public example page](https://mnemos.making-minds.ai/examples/restart-recall/) preserves the earlier `7d5fc277` check and captured result. The commands above select the newer `9c326cbc` runtime. Both are development evaluations, not release recommendations.
+The [example page](https://mnemos.making-minds.ai/examples/restart-recall/)
+also has the script and a sample result.
 
 FastEmbed downloads `BAAI/bge-small-en-v1.5` on first use (about 100 MB). Subsequent embeddings run locally. This verifies explicit persistence and scope isolation; it does not measure retrieval quality, automatic extraction, or native host behavior.
 
@@ -633,7 +637,7 @@ Once configured, you can tell your agent:
 
 The agent's memory can filter mundane input, tag emotional context, update stale facts through versioned corrections, and compress captured sessions into lasting knowledge. Automatic processing depends on an enabled project, a reachable configured provider, and successful durable maintenance.
 
-For Claude Code command-hook wiring, use the current host integration in [hooks/hooks.json](hooks/hooks.json). It sends documented lifecycle events and transcript deltas through the service client. The unreleased local-memory worktree has native Claude capture and restart evidence, and native Codex evidence using generated hook configuration. Hermes has installed-provider and WSL bridge checks, but its native model turn did not complete. These are bounded checks, not the complete cross-host lifecycle matrix. See the [implementation status](docs/validation/2026-09-16/implementation-status.md).
+For Claude Code command-hook wiring, use the current host integration in [hooks/hooks.json](hooks/hooks.json). It sends documented lifecycle events and transcript deltas through the service client. An earlier local-memory build has native Claude capture and restart evidence, and native Codex evidence using generated hook configuration. Hermes has installed-provider and WSL bridge checks, but its native model turn did not complete. These are bounded checks, not the complete cross-host lifecycle matrix. See the [implementation status](https://github.com/anthony-maio/mnemos/blob/archive/2026-12-10-experiments-and-validation/docs/validation/2026-09-16/implementation-status.md).
 
 Memory writes now pass through a shared safety firewall across ingestion, reconsolidation, and sleep consolidation. Configure with:
 - `MNEMOS_MEMORY_SAFETY_ENABLED` (`true` by default)
@@ -820,7 +824,7 @@ If `MNEMOS_EMBEDDING_PROVIDER` is unset, Mnemos now infers it from `MNEMOS_LLM_P
 
 ## Compatibility and Release Posture
 
-The functional-memory candidate remains unpublished. The table below preserves earlier transport observations; [current readiness](docs/validation/current-readiness.md) controls the latest artifact and lifecycle status. None of these observations certifies the published package:
+The table below preserves earlier transport observations. See [current readiness](docs/validation/current-readiness.md) for the builds tested and the open lifecycle checks.
 
 | Client / Surface | Status | Notes |
 |---|---|---|
