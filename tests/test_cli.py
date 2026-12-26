@@ -192,6 +192,14 @@ async def test_cli_doctor_prints_report(monkeypatch: pytest.MonkeyPatch, capsys:
     assert '"status": "not_ready"' in captured
 
 
+def test_profile_help_includes_openrouter(monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
+    monkeypatch.setattr("sys.argv", ["mnemos", "profile", "--help"])
+    with pytest.raises(SystemExit) as exit_info:
+        cli_module.main()
+    assert exit_info.value.code == 0
+    assert "openrouter" in capsys.readouterr().out.lower()
+
+
 def test_build_profile_env_default_defaults() -> None:
     env = _build_profile_env(
         profile="default",
