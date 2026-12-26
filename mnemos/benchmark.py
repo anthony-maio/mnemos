@@ -811,6 +811,7 @@ def run_retrieval_benchmark(
     baseline_scope_aware: bool = False,
     observation_end: datetime | None = None,
     engine_relevance_floor: float | None = None,
+    include_query_evidence: bool = False,
 ) -> dict[str, Any]:
     """Run one benchmark pass for one storage backend and retriever mode."""
     if top_k <= 0:
@@ -907,7 +908,7 @@ def run_retrieval_benchmark(
             embedder=embedder,
             store=store,
         )
-        _, retrieved_ids, relevant_ids, latencies_ms, ingest_seconds, foreign_scope_results = (
+        id_map, retrieved_ids, relevant_ids, latencies_ms, ingest_seconds, foreign_scope_results = (
             asyncio.run(
                 _run_engine_roundtrip(
                     engine=engine,
@@ -949,6 +950,19 @@ def run_retrieval_benchmark(
     }
 
     _close_store(store)
+    if include_query_evidence:
+        # Repeated observations may share one chunk. Preserve every fixture
+        # ID at that rank without another read or changing the timed loop.
+        by_chunk: dict[str, list[str]] = {}
+        for doc_id, chunk_id in id_map.items():
+            by_chunk.setdefault(chunk_id, []).append(doc_id)
+        result["query_evidence"] = [
+            {
+                "relevant_document_ids": sorted(query.relevant_ids & id_map.keys()),
+                "returned_document_ids": [by_chunk.get(chunk_id, []) for chunk_id in ranked],
+            }
+            for query, ranked in zip(benchmark_queries, retrieved_ids, strict=True)
+        ]
     return result
 
 
@@ -976,6 +990,11 @@ def main() -> None:
         type=str,
         default="",
         help="Named dataset pack (e.g., claim-driving). Cannot be used with --dataset.",
+    )
+    parser.add_argument(
+        "--query-evidence",
+        action="store_true",
+        help="Include relevant and ranked fixture document IDs for each query.",
     )
     parser.add_argument(
         "--query-limit",
@@ -1096,6 +1115,7 @@ def main() -> None:
                         baseline_scope_aware=args.baseline_scope_aware,
                         observation_end=observation_end,
                         engine_relevance_floor=args.engine_relevance_floor,
+                        include_query_evidence=args.query_evidence,
                     )
                     result["dataset"] = dataset_name
                     results.append(result)

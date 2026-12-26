@@ -36,6 +36,15 @@ persistence on the engine path. Keep them when investigating a failed gate;
 the scoped pack currently has only seven queries, so one slow query can have
 a large effect on p95.
 
+Add `--query-evidence` to see which documents each retriever returned.
+Each result gains a `query_evidence` list in the same order as
+`query_latencies_ms`. Compare `relevant_document_ids` with
+`returned_document_ids`, one group of fixture IDs per rank. Repeated
+observations can share a rank when they map to the same memory.
+The report uses the IDs you supply, so use non-sensitive fixture IDs.
+Mnemos builds this list after timing retrieval and omits the query text,
+document contents and scope metadata.
+
 ## Quick Start
 
 ```bash
