@@ -577,7 +577,8 @@ class SpreadingActivation:
                     continue
                 if not math.isfinite(numeric_weight) or not 0.0 <= numeric_weight <= 1.0:
                     continue
-                pair = tuple(sorted((source_id, target_id)))
+                left, right = sorted((source_id, target_id))
+                pair = (left, right)
                 unique_pairs[pair] = max(numeric_weight, unique_pairs.get(pair, 0.0))
         self.clear_all_edges()
         candidates = [(weight, pair[0], pair[1]) for pair, weight in unique_pairs.items()]
