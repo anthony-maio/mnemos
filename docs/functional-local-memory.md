@@ -4,7 +4,8 @@ This document describes the local runtime in the functional-local-memory worktre
 
 ## Start with the local service
 
-This work is unreleased. Install this checkout with optional MCP dependencies and open the local control plane:
+For the published explicit-memory service, follow the [Quick Start](../README.md#quick-start).
+To work on the implementation, install this checkout in a separate environment.
 
 ```bash
 python -m pip install -e ".[mcp]"
@@ -311,7 +312,7 @@ A stale expected version is rejected. Forget records a suppression identity so r
 Single-record forget can leave an independently captured copy of the same
 assertion. The [preserved reproduction](validation/2026-09-16/capture-forget-overlap/v2/README.md)
 demonstrates this when sleep extraction is disabled and captured text is
-promoted verbatim. The unreleased implementation now provides
+promoted verbatim. The service provides
 `mnemos_forget_preview` and `mnemos_forget_related`, also available through
 **Review captured copies** in the memory UI. Review the target, extra captured
 facts, and their sources; select the extra records to remove, then apply that

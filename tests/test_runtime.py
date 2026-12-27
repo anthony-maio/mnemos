@@ -10,6 +10,7 @@ import pytest
 
 import mnemos.runtime as runtime_module
 from mnemos.runtime import build_embedder_from_env, build_store_from_env, resolve_env_value
+from mnemos.settings import AppSettings
 from mnemos.types import MemoryChunk
 from mnemos.utils import (
     OllamaEmbeddingProvider,
@@ -18,6 +19,22 @@ from mnemos.utils import (
     SQLiteStore,
 )
 from mnemos.utils.llm import UnavailableLLMProvider
+
+
+def test_openrouter_requires_its_own_key_for_both_providers() -> None:
+    settings = AppSettings.model_validate(
+        {
+            "llm": {"provider": "openrouter"},
+            "embedding": {"provider": "openrouter"},
+            "providers": {
+                "openai": {"api_key": "fixture-openai-only", "base_url": "https://example.invalid/"}
+            },
+        }
+    )
+    with pytest.raises(ValueError, match="MNEMOS_OPENROUTER_API_KEY"):
+        runtime_module.build_llm_from_settings(settings)
+    with pytest.raises(ValueError, match="MNEMOS_OPENROUTER_API_KEY"):
+        runtime_module.build_embedder_from_settings(settings)
 
 
 def test_resolve_env_value_supports_aliases(monkeypatch: pytest.MonkeyPatch) -> None:

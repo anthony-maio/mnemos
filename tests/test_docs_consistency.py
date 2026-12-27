@@ -5,10 +5,11 @@ tests/test_docs_consistency.py — Keep docs aligned with runtime behavior.
 from __future__ import annotations
 
 import ast
+from hashlib import sha256
 from html import unescape
+import json
 import os
 import re
-import shlex
 from pathlib import Path
 
 import pytest
@@ -229,6 +230,11 @@ def test_readme_quick_start_is_sqlite_first() -> None:
     assert "Starter SQLite" in readme
     assert "mnemos ui" in readme
     assert "Qdrant" not in readme
+    quick_start = readme.split("## Quick Start", 1)[1].split("\n## ", 1)[0]
+    pin = re.search(r"mnemos-memory\[mcp\]==(\d+\.\d+\.\d+)", quick_start)
+    assert pin, "Install the published version in the Quick Start"
+    assert f"/blob/v{pin[1]}/examples/restart_recall.py" in quick_start
+    assert "wt/backup-" not in quick_start
 
 
 def test_website_quick_start_is_sqlite_first_when_available() -> None:
@@ -239,14 +245,36 @@ def test_website_quick_start_is_sqlite_first_when_available() -> None:
     assert setup is not None, "The website must identify its current setup instructions"
     section = setup.group(1)
     visible = " ".join(unescape(re.sub(r"<[^>]+>", " ", section)).split())
-    commands = [
-        [shlex.split(line) for line in unescape(block).splitlines() if line.strip()]
-        for block in re.findall(r"<code>(.*?)</code>", section, re.S)
-    ]
-    assert [["pip", "install", "mnemos-memory[mcp]"], ["mnemos", "ui"]] in commands
-    assert "SQLite path" in visible
-    assert "separate development candidate" in visible
-    assert "results should not be treated as a test of the PyPI release" in visible
+    # The published guide can lag the development branch. Bind both installers
+    # to its captured PyPI result and validate the script the reader downloads.
+    example_dir = WEBSITE_INDEX_PATH.parent / "examples/restart-recall"
+    assert 'href="/examples/restart-recall/verification.json"' in section
+    assert 'href="/examples/restart-recall/restart_recall.py"' in section
+    receipt = json.loads((example_dir / "verification.json").read_text(encoding="utf-8"))
+    assert receipt["example"]["status"] == "passed"
+    version = receipt["example"]["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert receipt["release_tag"] == f"v{version}"
+    assert f'href="https://pypi.org/project/mnemos-memory/{version}/"' in section
+    # Windows Git checkouts can use CRLF even though the download uses LF.
+    script = (example_dir / "restart_recall.py").read_text(encoding="utf-8")
+    assert sha256(script.encode()).hexdigest() == receipt["example_script_sha256"]
+
+    for platform, launcher, python in (
+        ("win", "python", r".\.venv\Scripts\python.exe"),
+        ("unix", "python3", "./.venv/bin/python"),
+    ):
+        block = re.search(rf'<pre id="{platform}"><code>(.*?)</code></pre>', section, re.S)
+        assert block is not None, f"Missing setup commands for {platform}"
+        commands = [line.strip() for line in unescape(block[1]).splitlines() if line.strip()]
+        assert commands == [
+            f"{launcher} -m venv .venv",
+            f'{python} -m pip install "mnemos-memory[mcp]=={version}"',
+            f"{python} restart_recall.py --output restart-recall.json",
+        ]
+    assert "mnemos ui" in visible and "Starter SQLite" in visible
+    assert "mnemos doctor" in visible
+    assert "Explicit memory" in visible
     assert "Move to Qdrant only when" not in website
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 -- 2026-12-26
+
+- The Quick Start installs the PyPI package and uses the restart example
+  from the same tag. The old instructions checked out a backup branch.
+- Profile help lists OpenRouter. Regression tests check that an OpenAI
+  key alone cannot configure OpenRouter for generation or embeddings.
+- Pass `--query-evidence` to `mnemos-benchmark` to see the expected
+  document IDs and the IDs returned at each rank. The benchmark collects
+  these after timing retrieval. Its default output stays the same.
+
 ## 0.7.0 -- 2026-12-10
 
 First published release of the local-first explicit-memory service architecture on `master` and PyPI (`mnemos-memory`), consolidating the `0.7.x` development line, the optional typed judgment layer, and the SQLite/MCP delivery hardening into a single clean spine. Raw historical validation captures (~95 MB) are archived on `archive/2026-12-10-experiments-and-validation`.

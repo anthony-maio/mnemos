@@ -1333,7 +1333,7 @@ def main() -> None:
     sp_profile.add_argument(
         "--llm-provider",
         default="openclaw",
-        help="LLM provider to encode in profile (openclaw/openai/ollama/mock).",
+        help="LLM provider to encode in profile (openclaw/openai/openrouter/ollama/mock).",
     )
     sp_profile.add_argument(
         "--embedding-provider",
