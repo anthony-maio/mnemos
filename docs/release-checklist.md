@@ -2,7 +2,7 @@
 
 Use this checklist before tagging a release candidate or making category-defining claims.
 
-The [0.7.0 release](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.0)
+The [0.7.1 release](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.1)
 covers explicit memory. For the next candidate, start with
 [current readiness](validation/current-readiness.md). The November checks
 below refer to earlier builds.

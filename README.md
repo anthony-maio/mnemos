@@ -39,13 +39,13 @@ This is not a hosted memory platform, team memory system, or remote sync product
 
 ## Current release posture
 
-`0.7.0` is the local-first explicit-memory release on GitHub and [PyPI (`mnemos-memory`)](https://pypi.org/project/mnemos-memory/).
+`0.7.1` is the local-first explicit-memory release on GitHub and [PyPI (`mnemos-memory`)](https://pypi.org/project/mnemos-memory/).
 
-Use `0.7.0` for durable, scoped explicit storage, source inspection, expected-version correction, forget suppression across restart/replay, and scoped recall over SQLite and MCP. Automatic extraction and biomimetic modules (`surprisal`, `mutable_rag`, `affective`, `sleep`, `spreading`) remain off by default and explicitly experimental opt-in until fresh held-out benchmarks establish a quality advantage.
+Use `0.7.1` for durable, scoped explicit storage, source inspection, expected-version correction, forget suppression across restart/replay, and scoped recall over SQLite and MCP. Automatic extraction and biomimetic modules (`surprisal`, `mutable_rag`, `affective`, `sleep`, `spreading`) remain off by default and explicitly experimental opt-in until fresh held-out benchmarks establish a quality advantage.
 
 | Area | Verified state |
 | --- | --- |
-| Explicit local memory (`0.7.0`) | Single-writer SQLite WAL service, scoped project/profile isolation, durable outbox/replay, batched recall (`get_many`), source provenance preservation/cleanup, and full CI across Python 3.10, 3.11, and 3.12 (including scope-isolation benchmark gate, MCP smoke checks, and installed-wheel verification). |
+| Explicit local memory (`0.7.1`) | Single-writer SQLite WAL service, scoped project/profile isolation, durable outbox/replay, batched recall (`get_many`), source provenance preservation/cleanup, and full CI across Python 3.10, 3.11, and 3.12 (including scope-isolation benchmark gate, MCP smoke checks, and installed-wheel verification). |
 | Experimental modules | Off by default (`ModuleConfig` defaults all `False`). Enabling a model provider does not turn on automatic extraction, reconsolidation, state scoring, or graph retrieval. |
 | Answer support | No evaluated configuration meets the held-out answer-support quality and latency targets yet; related text and a retrieved source ID do not establish a supported answer. |
 | Capture | Durable queued status and completed fact storage are distinct. Check the original job before reporting completion; the 100 ms complete-capture target remains unmet. |
@@ -86,14 +86,14 @@ Manual env-var setup is still supported for advanced users, but it is no longer 
 ## Quick Start
 
 Use Python 3.10 or newer and Git. Start in a fresh virtual environment,
-outside any Mnemos checkout. Install the [published release](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.0)
+outside any Mnemos checkout. Install the [published release](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.1)
 with MCP support.
 
 ```bash
-python -m pip install "mnemos-memory[mcp]==0.7.0"
+python -m pip install "mnemos-memory[mcp]==0.7.1"
 ```
 
-To verify the installation, save the [matching restart example](https://github.com/anthony-maio/mnemos/blob/v0.7.0/examples/restart_recall.py)
+To verify the installation, save the [matching restart example](https://github.com/anthony-maio/mnemos/blob/v0.7.1/examples/restart_recall.py)
 as `restart_recall.py` in the current directory and run it.
 
 ```bash

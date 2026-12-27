@@ -1,7 +1,7 @@
 # Public Release Package
 
-The explicit-memory service shipped as [v0.7.0](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.0)
-on [PyPI](https://pypi.org/project/mnemos-memory/0.7.0/). These notes
+The explicit-memory service shipped as [v0.7.1](https://github.com/anthony-maio/mnemos/releases/tag/v0.7.1)
+on [PyPI](https://pypi.org/project/mnemos-memory/0.7.1/). These notes
 apply to the next candidate. See [current readiness](validation/current-readiness.md)
 for its evidence and open checks.
 
